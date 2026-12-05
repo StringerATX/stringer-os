@@ -33,6 +33,7 @@ function doGet(e) {
         result = getAppData_(user);
       } else {
         result = handleAction_(action, e.parameter, user);
+        try { logChange_(user, action, e.parameter, result); } catch (logErr) {}
       }
       output = ContentService.createTextOutput(JSON.stringify(result));
     } catch(err) {
@@ -89,6 +90,33 @@ function handleAction_(action, p, user) {
   if (action === 'deletePhoto')          return deletePhoto_(p.id, user);
   if (action === 'addProject')           return addProject({ name: p.name, status: p.status, client: p.client, location: p.location, color: p.color, budget: p.budget, permitNum: p.permitNum }, user);
   return {error: 'Unknown action: ' + action};
+}
+
+// ─── CHANGE LOG (2026-12-04) ─────────────────────────────────
+// Every write anyone makes in the app, with who made it. The Hazel chat's full
+// sweep reads this so the crew's taps (DONE, new tasks, materials, schedule edits)
+// get checked against what Mac's chat knows. Read-only actions are skipped, and a
+// failure to log can never fail the write itself (callers wrap this in try).
+var LOG_SKIP = {getPhotos: 1, getPhoto: 1};
+var LOG_KEYS = ['id', 'project', 'projectId', 'taskId', 'status', 'priority', 'assignedTo', 'description',
+                'material', 'qty', 'vendor', 'date', 'person', 'on', 'notes', 'reason', 'raw', 'name', 'mime'];
+function logChange_(user, action, p, result) {
+  if (!action || LOG_SKIP[action]) return;
+  p = p || {};
+  var bits = [];
+  LOG_KEYS.forEach(function(k) {
+    if (p[k] === undefined || p[k] === null || p[k] === '') return;
+    bits.push(k + '=' + String(p[k]).replace(/\s+/g, ' ').slice(0, 120));
+  });
+  if (action === 'savePersonalItems' || action === 'saveIdeas') bits = ['(whole list saved)'];
+  var ok = result && !result.error;
+  var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  var sh = ss.getSheetByName('CHANGES');
+  if (!sh) { sh = ss.insertSheet('CHANGES'); sh.getRange(1, 1, 1, 5).setValues([['When', 'By', 'Action', 'Detail', 'Result']]); sh.setFrozenRows(1); }
+  var when = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  var r = sh.getLastRow() + 1;
+  sh.getRange(r, 1, 1, 5).setNumberFormat('@').setValues([[when, user.name, action, bits.join(' | ').slice(0, 1500),
+    ok ? 'ok' : ('FAILED ' + String((result && result.error) || '')).slice(0, 200)]]);
 }
 
 // ─── CALENDAR (2026-12-04) ───────────────────────────────────
@@ -353,6 +381,7 @@ function askHazel_(p, user) {
     body.messages.push({role: 'user', content: uses.map(function(u) {
       var out;
       try { out = hzRun_(u.name, u.input || {}, user); } catch (e) { out = {ok: false, msg: e.message}; }
+      try { logChange_({name: user.name + ' via Hazel'}, u.name, {description: out.msg}, out.ok ? {} : {error: out.msg}); } catch (logErr) {}
       actions.push(out);
       return {type: 'tool_result', tool_use_id: u.id, content: (out.ok ? 'OK. ' : 'FAILED. ') + out.msg, is_error: !out.ok};
     })});
@@ -395,7 +424,7 @@ function doPost(e) {
     var p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var user = TOKENS[p.t];
     if (!user) out = {error: 'unauthorized'};
-    else if (p.action === 'uploadPhoto') out = uploadPhoto_(p, user);
+    else if (p.action === 'uploadPhoto') { out = uploadPhoto_(p, user); try { logChange_(user, 'uploadPhoto', {projectId: p.projectId, taskId: p.taskId, mime: p.mime}, out); } catch (logErr) {} }
     else if (p.action === 'askHazel') out = askHazel_(p, user);
     else out = {error: 'Unknown action: ' + p.action};
   } catch (err) {
