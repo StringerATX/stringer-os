@@ -630,6 +630,56 @@ which is safe to re-run.
   skip both ways, the no-double-pull guard, a failed sheet write losing nothing, the
   per-run cap, blank titles, and an inserted VOICE_INBOX column.
 
+## NEXT BUILDS - photos and Ask Hazel (spec'd 2026-12-04, Mac approved, not started)
+
+Mac's order: **photos first, then calendar, then Ask Hazel.** Start here.
+
+**Project folders already exist (2026-12-04).** PROJECTS has a new column `Folder`
+(col M) holding each active project's Google Drive folder URL. Hazel's morning sweep
+files email attachments into those folders. The app's photos go to the same folder,
+so one job has one place for everything. If a project row has no Folder, create one
+in Drive root named after the project and write the URL back.
+
+**1. Photos (and short video) on tasks and projects**
+- A camera button on task detail and project detail. `<input type=file
+  accept="image/*,video/*" capture="environment">` so the phone opens the camera,
+  and a second path to pick from the gallery.
+- Shrink photos in the browser before upload (canvas, ~1600px long edge, JPEG ~0.8).
+  Crew are on cell data in the field.
+- Upload must be a **POST** (`doPost`), not the usual GET. A photo blows the URL
+  length the GET actions live under. Body: token, action `uploadPhoto`, projectId,
+  optional taskId, filename, mime, base64.
+- Backend reads the project's `Folder` URL, pulls the folder ID, and saves the file
+  with `DriveApp.getFolderById(id).createFile(blob)`. Name: `YYYY-MM-DD project
+  task-or-note`. Role check server-side: any valid token may upload, the folder is
+  chosen by the server from the project row, never from a client-sent folder ID.
+- Record each upload in a new `PHOTOS` tab (ID, ProjectID, TaskID, URL, By,
+  CreatedAt), header-lookup and one `setValues` like everywhere else. Task and
+  project detail show thumbnails from it, newest first, tap to open in Drive.
+- **DriveApp adds an OAuth scope**, which forces re-authorization of the live web app
+  (same warning as the calendar note). Give it a deploy where the scope change is the
+  thing being tested, keep the current version as the rollback, and verify both
+  owner and crew tokens after.
+- Video: Apps Script POST bodies cap out around 50MB, so allow short clips only and
+  say so on screen when a file is too big. Long video is a later problem.
+
+**2. Google Calendar into SCHEDULE** - already spec'd in the calendar note above.
+Small job, its own scope change, its own deploy.
+
+**3. Ask Hazel inside the app (for the crew)**
+- A box on project detail and in MY DAY: crew types a question ("36x80 exterior
+  door, which one at Home Depot"), optionally attaches a photo, gets an answer.
+- Backend action `askHazel` calls the Anthropic Messages API with `UrlFetchApp`.
+  The API key lives in **Script Properties only**, never in this public repo or
+  `Code_final.gs`.
+- Context sent with each question: the project row (no Budget/Actual for crew
+  tokens, same rule as the payload), its open tasks and materials, and the photo.
+  Answers should lead with local Austin suppliers Mac can drive to, plain words.
+- Per-user daily cap so a stuck loop can't run up the bill. Log each question and
+  answer to an `ASKS` tab so Mac can see what the crew asked.
+- **Needs from Mac first:** an Anthropic API key from console.anthropic.com with
+  billing set up. Nothing else can start this one.
+
 **Lane 2 queue — batch these into ONE Apps Script deploy, do not redeploy per item:**
 - ~~`deleteProject`~~ ~~`updateProject`~~ **DONE in Version 42, 2026-11-05.** `updateProject`
   now unblocks the per-project "keep visible" pin, which is why the 11-02 hide-finished
