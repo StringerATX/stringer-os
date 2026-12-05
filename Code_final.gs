@@ -91,6 +91,286 @@ function handleAction_(action, p, user) {
   return {error: 'Unknown action: ' + action};
 }
 
+// ─── CALENDAR (2026-12-04) ───────────────────────────────────
+// Mac's Google Calendar on the Schedule tab, read-only, OWNER ONLY. It holds
+// personal and health appointments, so it is left out of the crew payload
+// entirely, not hidden in the UI (same rule as Budget/Actual).
+// MAC's DAY is the recurring rhythm blocks the MAC tab already shows, so it is
+// skipped, along with holiday and moon-phase calendars.
+var CAL_SKIP = ["MAC's DAY", 'Phases of the Moon'];
+var CAL_DAYS = 14;
+
+function calendarEvents_(days) {
+  var tz = Session.getScriptTimeZone();
+  var start = new Date(); start.setHours(0, 0, 0, 0);
+  var end = new Date(start.getTime() + (days || CAL_DAYS) * 86400000);
+  var out = [];
+  CalendarApp.getAllCalendars().forEach(function(cal) {
+    var name = cal.getName();
+    if (CAL_SKIP.indexOf(name) >= 0 || /#holiday@/.test(cal.getId())) return;
+    if (!cal.isOwnedByMe()) return;
+    cal.getEvents(start, end).forEach(function(ev) {
+      var allDay = ev.isAllDayEvent();
+      var s = ev.getStartTime(), e = ev.getEndTime();
+      out.push({
+        ID: 'cal-' + ev.getId().replace(/@.*/, '') + '-' + Utilities.formatDate(s, tz, 'yyyyMMdd'),
+        Title: ev.getTitle(), Calendar: name, AllDay: allDay,
+        Date: Utilities.formatDate(s, tz, 'yyyy-MM-dd'),
+        EndDate: Utilities.formatDate(allDay ? new Date(e.getTime() - 1000) : e, tz, 'yyyy-MM-dd'),
+        StartTime: allDay ? '' : Utilities.formatDate(s, tz, 'h:mm a'),
+        EndTime: allDay ? '' : Utilities.formatDate(e, tz, 'h:mm a'),
+        Location: ev.getLocation() || ''
+      });
+    });
+  });
+  out.sort(function(a, b) { return (a.Date + (a.AllDay ? '0' : '1') + a.StartTime).localeCompare(b.Date + (b.AllDay ? '0' : '1') + b.StartTime); });
+  return out;
+}
+
+// Run from the editor to (re)grant Calendar and outside-web access in one consent.
+function checkCalendarAccess() {
+  Logger.log('Calendar OK: ' + calendarEvents_(1).length + ' events today');
+  Logger.log('Fetch OK: ' + UrlFetchApp.fetch('https://api.anthropic.com', {muteHttpExceptions: true}).getResponseCode());
+}
+
+// ─── HAZEL IN THE APP (2026-12-04) ───────────────────────────
+// The Hazel tab (owner) and the crew's HAZEL sub-tab. Calls the Anthropic
+// Messages API with the board as context and a small set of tools that map onto
+// the app's existing write actions. She is the hands on the board, not the Hazel
+// Jones chat: no chat memory, no Gmail.
+//
+// The API key lives ONLY in Script Properties as ANTHROPIC_KEY. Never in this file.
+// Every tool re-checks the role server-side; the tool list a user gets is also
+// filtered, but the filter is not the gate.
+var HZ = {
+  MODEL: 'claude-sonnet-5-5',
+  MAX_TOKENS: 1024,
+  CAP: {owner: 300, crew: 40, work: 40},  // questions per person per day
+  TURNS: 6                                  // tool round trips per question
+};
+
+var HZ_TOOLS = [
+  {name: 'add_task', roles: ['owner', 'crew', 'work'],
+   description: 'Add a task to a project.',
+   input_schema: {type: 'object', properties: {
+     project_id: {type: 'string'}, description: {type: 'string'},
+     assigned_to: {type: 'string', description: 'Mac, Christian, Mitchell, Crew, Tracy or a sub by name. Default Crew.'},
+     priority: {type: 'string', enum: ['HIGH', 'MEDIUM', 'LOW']}, trade: {type: 'string'}},
+     required: ['project_id', 'description']}},
+  {name: 'set_task_status', roles: ['owner', 'crew', 'work'],
+   description: 'Change a task status. Use DONE when something is finished.',
+   input_schema: {type: 'object', properties: {
+     task_id: {type: 'string'}, status: {type: 'string', enum: ['NEW', 'IN PROGRESS', 'ON HOLD', 'DONE']}},
+     required: ['task_id', 'status']}},
+  {name: 'add_task_note', roles: ['owner', 'crew', 'work'],
+   description: 'Add a line to the notes on a task.',
+   input_schema: {type: 'object', properties: {task_id: {type: 'string'}, note: {type: 'string'}}, required: ['task_id', 'note']}},
+  {name: 'set_task_today', roles: ['owner'],
+   description: 'Star a task for today, or unstar it.',
+   input_schema: {type: 'object', properties: {task_id: {type: 'string'}, on: {type: 'boolean'}}, required: ['task_id', 'on']}},
+  {name: 'add_material', roles: ['owner', 'crew'],
+   description: 'Add a material to the shopping list for a project.',
+   input_schema: {type: 'object', properties: {
+     project_id: {type: 'string'}, material: {type: 'string'}, qty: {type: 'number'},
+     vendor: {type: 'string'}, trade: {type: 'string'}, unit_cost: {type: 'number'}},
+     required: ['project_id', 'material']}},
+  {name: 'mark_material_bought', roles: ['owner', 'crew'],
+   description: 'Mark a shopping list material as bought.',
+   input_schema: {type: 'object', properties: {material_id: {type: 'string'}}, required: ['material_id']}},
+  {name: 'add_schedule_entry', roles: ['owner'],
+   description: 'Book someone on the schedule. Date as YYYY-MM-DD, times like 8:00 AM. Skip weekends unless told.',
+   input_schema: {type: 'object', properties: {
+     date: {type: 'string'}, person: {type: 'string'}, start_time: {type: 'string'}, end_time: {type: 'string'},
+     location: {type: 'string'}, project_id: {type: 'string'}, notes: {type: 'string'}},
+     required: ['date', 'person', 'project_id']}},
+  {name: 'clear_inbox_item', roles: ['owner'],
+   description: 'Mark a voice inbox item handled, after you have turned it into a task or material, or Mac says to drop it.',
+   input_schema: {type: 'object', properties: {inbox_id: {type: 'string'}}, required: ['inbox_id']}}
+];
+
+function hzSystem_(user, board) {
+  var lines = [
+    'You are Hazel, the ops assistant inside Stringer OS, the field app for Stringer Industries, a commercial general contractor in Austin TX run by Mac.',
+    'You are talking with ' + user.name + ' (' + (user.role === 'owner' ? 'the owner' : user.role) + '). Today is ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'EEEE yyyy-MM-dd') + '.',
+    'Talk plain. Short sentences. No em dashes, no fluff, no restating the question. Lead with the answer. Steps go one per line.',
+    'Replies may be read aloud in a truck, so keep them under about 80 words unless asked for more.',
+    'For materials and parts, lead with local Austin places they can drive to (Home Depot, Lowe\'s, local supply houses). Mail order only as a fallback.',
+    'When asked to change the board, use the tools, then say in one short line what you changed. Use only ids from the board below. If the project or task is unclear, ask one short question instead of guessing.',
+    'Do not report what you checked and ruled out. Give the actionable answer.'
+  ];
+  if (user.role === 'owner') lines.push('Voice inbox items are things Mac said to Google from the truck. When he asks you to sort them, turn each into a task or material on the right project, then clear it. If one is unclear, ask.');
+  else lines.push('Never discuss money, budgets, invoices or payments. Say that is a question for Mac.');
+  lines.push('BOARD (JSON):\n' + JSON.stringify(board));
+  return lines.join('\n');
+}
+
+function hzBoard_(user, projectId) {
+  var d = getAppData_(user);
+  var PDONE = {COMPLETE: 1, CLOSED: 1, CANCELLED: 1, DONE: 1};
+  var name = {};
+  d.projects.forEach(function(p) { name[p.ID] = p.Name; });
+  var today = today_();
+  var b = {
+    projects: d.projects.filter(function(p) { return !PDONE[p.Status]; }).map(function(p) {
+      var o = {id: p.ID, name: p.Name, status: p.Status, client: p.Client, location: p.Location, complete: p.PercentComplete};
+      if (user.role === 'owner') { o.budget = p.Budget; o.actual = p.Actual; }
+      return o;
+    }),
+    open_tasks: d.tasks.filter(function(t) { return t.Status !== 'DONE'; }).map(function(t) {
+      return {id: t.ID, project: t.Project, task: String(t.Description || '').slice(0, 140), who: t.AssignedTo,
+              priority: t.Priority, status: t.Status, today: t.Today === today};
+    }),
+    materials_needed: d.shopping.filter(function(s) { return s.Status !== 'BOUGHT'; }).map(function(s) {
+      return {id: s.ID, project: s.Project, material: s.Material, qty: s.Qty, vendor: s.Vendor};
+    }),
+    schedule: d.schedule.filter(function(e) { return e.Date >= today; }).slice(0, 40).map(function(e) {
+      return {date: e.Date, who: e.Person, start: e.StartTime, end: e.EndTime, project: e.Project, location: e.Location};
+    })
+  };
+  if (user.role === 'owner') {
+    b.voice_inbox = d.voiceInbox.map(function(v) { return {id: v.ID, said: v.Raw, when: v.CreatedAt}; });
+    var wk = Utilities.formatDate(new Date(Date.now() + 7 * 86400000), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    b.calendar_next_7_days = (d.calendar || []).filter(function(c) { return c.Date && c.Date < wk; })
+      .map(function(c) { return [c.Date, c.StartTime || 'all day', c.Title, c.Location].join(' | '); });
+  }
+  if (projectId && name[projectId]) b.asking_about_project = {id: projectId, name: name[projectId]};
+  return b;
+}
+
+// One tool call. Re-checks role and ids every time; returns a short result string.
+function hzRun_(tool, a, user) {
+  var def = HZ_TOOLS.filter(function(t) { return t.name === tool; })[0];
+  if (!def || def.roles.indexOf(user.role) < 0) return {ok: false, msg: 'not allowed for ' + user.name};
+  var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  var hasRow = function(tab, id) {
+    var v = ss.getSheetByName(tab).getDataRange().getValues();
+    for (var i = 1; i < v.length; i++) if (String(v[i][0]) === String(id)) return v[i];
+    return null;
+  };
+  var crewCanTouch = function(row) {
+    if (user.role === 'owner') return true;
+    var who = String(row[4] || '');
+    return who === user.name || (user.role === 'crew' && who === 'Crew');
+  };
+  if (tool === 'add_task') {
+    if (!hasRow('PROJECTS', a.project_id)) return {ok: false, msg: 'no project ' + a.project_id};
+    var r = addTask({project: a.project_id, description: a.description, assignedTo: a.assigned_to || (user.role === 'owner' ? 'Crew' : user.name),
+                     priority: a.priority || 'MEDIUM', trade: a.trade || 'General', source: 'Hazel'});
+    return {ok: !!r.success, msg: 'Added task: ' + a.description};
+  }
+  if (tool === 'set_task_status' || tool === 'add_task_note' || tool === 'set_task_today') {
+    var row = hasRow('TASKS', a.task_id);
+    if (!row) return {ok: false, msg: 'no task ' + a.task_id};
+    if (!crewCanTouch(row)) return {ok: false, msg: 'that task is not assigned to ' + user.name};
+    if (tool === 'set_task_status') {
+      if (['NEW', 'IN PROGRESS', 'ON HOLD', 'DONE'].indexOf(a.status) < 0) return {ok: false, msg: 'bad status'};
+      updateTaskStatus(a.task_id, a.status);
+      return {ok: true, msg: a.status + ': ' + row[3]};
+    }
+    if (tool === 'add_task_note') {
+      var stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M/d');
+      var notes = String(row[8] || '');
+      updateTaskNotes(a.task_id, (notes ? notes + '\n' : '') + stamp + ' ' + user.name + ': ' + a.note);
+      return {ok: true, msg: 'Note on: ' + row[3]};
+    }
+    updateTaskToday(a.task_id, a.on ? 'true' : 'false');
+    return {ok: true, msg: (a.on ? 'Starred for today: ' : 'Unstarred: ') + row[3]};
+  }
+  if (tool === 'add_material') {
+    if (!hasRow('PROJECTS', a.project_id)) return {ok: false, msg: 'no project ' + a.project_id};
+    addShoppingItem({project: a.project_id, material: a.material, qty: a.qty || 1, vendor: a.vendor || 'TBD',
+                     trade: a.trade || 'General', unitCost: a.unit_cost || '', source: 'Hazel'});
+    return {ok: true, msg: 'Added material: ' + a.material};
+  }
+  if (tool === 'mark_material_bought') {
+    var m = hasRow('SHOPPING', a.material_id);
+    if (!m) return {ok: false, msg: 'no material ' + a.material_id};
+    if (m[7] !== 'BOUGHT') toggleShoppingStatus(a.material_id);
+    return {ok: true, msg: 'Bought: ' + m[3]};
+  }
+  if (tool === 'add_schedule_entry') {
+    if (!hasRow('PROJECTS', a.project_id)) return {ok: false, msg: 'no project ' + a.project_id};
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.date))) return {ok: false, msg: 'date must be YYYY-MM-DD'};
+    addScheduleEntry({date: a.date, person: a.person, startTime: a.start_time || '', endTime: a.end_time || '',
+                      location: a.location || '', project: a.project_id, notes: a.notes || ''});
+    return {ok: true, msg: 'Booked ' + a.person + ' ' + a.date};
+  }
+  if (tool === 'clear_inbox_item') {
+    var r2 = processVoiceEntry(a.inbox_id);
+    return {ok: !!r2.success, msg: 'Cleared inbox item'};
+  }
+  return {ok: false, msg: 'unknown tool'};
+}
+
+function hzCall_(key, body) {
+  var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: {'x-api-key': key, 'anthropic-version': '2023-06-01'},
+    payload: JSON.stringify(body)
+  });
+  var j = JSON.parse(res.getContentText() || '{}');
+  if (res.getResponseCode() !== 200) throw new Error((j.error && j.error.message) || ('HTTP ' + res.getResponseCode()));
+  return j;
+}
+
+function askHazel_(p, user) {
+  var key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_KEY');
+  if (!key) return {error: 'Hazel is not switched on yet. She needs the ANTHROPIC_KEY script property.'};
+  var props = PropertiesService.getScriptProperties();
+  var capKey = 'hzcap_' + user.name + '_' + today_();
+  var used = Number(props.getProperty(capKey) || 0);
+  if (used >= (HZ.CAP[user.role] || 40)) return {error: 'Daily limit reached for ' + user.name + '. Resets tomorrow.'};
+  props.setProperty(capKey, String(used + 1));
+
+  var msgs = (p.messages || []).slice(-16).filter(function(m) {
+    return (m.role === 'user' || m.role === 'assistant') && String(m.content || '').trim();
+  }).map(function(m) { return {role: m.role, content: String(m.content).slice(0, 4000)}; });
+  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
+  // The API wants turns to alternate. A failed reply leaves two user turns in a row.
+  msgs = msgs.reduce(function(acc, m) {
+    if (acc.length && acc[acc.length - 1].role === m.role) acc[acc.length - 1].content += '\n' + m.content;
+    else acc.push(m);
+    return acc;
+  }, []);
+  if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return {error: 'nothing to answer'};
+  var question = msgs[msgs.length - 1].content;
+  if (p.image && String(p.image).length < 4000000) {
+    msgs[msgs.length - 1].content = [
+      {type: 'image', source: {type: 'base64', media_type: 'image/jpeg', data: String(p.image)}},
+      {type: 'text', text: question}];
+  }
+  var tools = HZ_TOOLS.filter(function(t) { return t.roles.indexOf(user.role) >= 0; })
+                      .map(function(t) { return {name: t.name, description: t.description, input_schema: t.input_schema}; });
+  var body = {model: HZ.MODEL, max_tokens: HZ.MAX_TOKENS, system: hzSystem_(user, hzBoard_(user, p.projectId)), tools: tools, messages: msgs};
+  var actions = [], reply = '';
+  for (var turn = 0; turn < HZ.TURNS; turn++) {
+    var r = hzCall_(key, body);
+    var content = r.content || [];
+    reply = content.filter(function(c) { return c.type === 'text'; }).map(function(c) { return c.text; }).join('\n').trim();
+    var uses = content.filter(function(c) { return c.type === 'tool_use'; });
+    if (r.stop_reason !== 'tool_use' || !uses.length) break;
+    body.messages.push({role: 'assistant', content: content});
+    body.messages.push({role: 'user', content: uses.map(function(u) {
+      var out;
+      try { out = hzRun_(u.name, u.input || {}, user); } catch (e) { out = {ok: false, msg: e.message}; }
+      actions.push(out);
+      return {type: 'tool_result', tool_use_id: u.id, content: (out.ok ? 'OK. ' : 'FAILED. ') + out.msg, is_error: !out.ok};
+    })});
+  }
+  try { logAsk_(user, question, reply, actions); } catch (e) {}
+  return {success: true, reply: reply || 'Done.', actions: actions, changed: actions.some(function(a) { return a.ok; })};
+}
+
+function logAsk_(user, q, a, actions) {
+  var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  var sh = ss.getSheetByName('ASKS');
+  if (!sh) { sh = ss.insertSheet('ASKS'); sh.getRange(1, 1, 1, 5).setValues([['CreatedAt', 'By', 'Question', 'Answer', 'Actions']]); sh.setFrozenRows(1); }
+  var when = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  var r = sh.getLastRow() + 1;
+  sh.getRange(r, 1, 1, 5).setNumberFormat('@').setValues([[when, user.name, String(q).slice(0, 2000), String(a).slice(0, 4000),
+    actions.map(function(x) { return (x.ok ? '' : 'FAILED ') + x.msg; }).join(' | ').slice(0, 2000)]]);
+}
+
 // ─── PHOTOS (2026-12-04) ─────────────────────────────────────
 // Photos and short video on tasks and projects. The file goes in the project's
 // own Drive folder (PROJECTS.Folder, the same folder Hazel files email into), so
@@ -115,6 +395,7 @@ function doPost(e) {
     var user = TOKENS[p.t];
     if (!user) out = {error: 'unauthorized'};
     else if (p.action === 'uploadPhoto') out = uploadPhoto_(p, user);
+    else if (p.action === 'askHazel') out = askHazel_(p, user);
     else out = {error: 'Unknown action: ' + p.action};
   } catch (err) {
     out = {error: err.message};
@@ -334,7 +615,11 @@ function getAppData_(user) {
       return t.AssignedTo === user.name || (user.role === 'crew' && t.AssignedTo === 'Crew');
     });
   }
-  return { user: user, projects: projects, tasks: tasks, shopping: shopping, schedule: schedule, personal: personal, ideas: ideas, people: people, voiceInbox: voiceInbox, tasksArchive: tasksArchive, trades: TRADES };
+  // Mac's Google Calendar, owner only. Wrapped so a Calendar hiccup can never
+  // stop the app from loading.
+  var calendar = [];
+  if (user.role === 'owner') { try { calendar = calendarEvents_(CAL_DAYS); } catch (e) { calendar = [{error: String(e.message)}]; } }
+  return { user: user, projects: projects, tasks: tasks, shopping: shopping, schedule: schedule, personal: personal, ideas: ideas, people: people, voiceInbox: voiceInbox, tasksArchive: tasksArchive, trades: TRADES, calendar: calendar };
 }
 
 // Normalize schedule row: Sheets may auto-convert dates/times to Date objects

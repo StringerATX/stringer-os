@@ -651,7 +651,28 @@ which is safe to re-run.
 - Frontend: Photos section on task detail and project detail (Take photo / From phone),
   shrink to 1600px JPEG 0.8, 320px thumb in PHOTOS.Thumb (<=45k chars), video <=30MB.
 
-Mac's order: **photos first, then calendar, then Ask Hazel.** Photos are done; calendar is next.
+**CALENDAR + HAZEL TAB (built 2026-12-04 night, being deployed as one version).**
+- Calendar: `calendarEvents_()` reads every OWNED calendar except "MAC's DAY" (the
+  rhythm blocks the MAC tab already shows), holidays and moon phases, today + 14 days.
+  Sent as `calendar` in `getAppData_` **owner only** (crew get `[]`, Mac's calendar has
+  health appointments). Wrapped in try/catch so a Calendar failure can never stop the
+  app loading. Schedule tab merges it in, read-only, all-day first, by time.
+- Hazel tab REPLACES the INBOX nav button (`switchTab('inbox')` now renders `rHazel`,
+  label HAZEL with the inbox count). Voice inbox items still show at the top with
+  "Hazel, sort them" and "Sort by hand" (old triage). Crew get a HAZEL sub-tab. Project
+  detail has "Ask Hazel about this job". Mic = Web Speech API, talk-back =
+  speechSynthesis, toggle in `localStorage` `sos_hzspeak`.
+- Backend `askHazel_` via doPost: Anthropic Messages API, model in `HZ.MODEL`, key ONLY
+  in Script Properties `ANTHROPIC_KEY`. Board context from `getAppData_(user)` so crew
+  context has no money, no inbox, no calendar, only their tasks. 8 tools mapped to
+  existing writes; every tool re-checks role + ids in `hzRun_`. Daily cap per person in
+  Script Properties (`hzcap_<name>_<date>`). Every Q/A logged to `ASKS`.
+- Tests: 23 stub checks (`h.js`) + 15/17 Chromium (mic untestable headless; "asking
+  about" text matched in screenshot). Photo tests still 22 + 17.
+- Mac is told: in-app Hazel is the hands on the board, NOT the Hazel Jones chat (no
+  memory, no Gmail).
+
+Mac's order: **photos first, then calendar, then Ask Hazel.** All three built 2026-12-04.
 
 **Project folders already exist (2026-12-04).** PROJECTS has a new column `Folder`
 (col M) holding each active project's Google Drive folder URL. Hazel's morning sweep
