@@ -84,8 +84,174 @@ function handleAction_(action, p, user) {
   if (action === 'updateTaskAssignee')   return updateTaskAssignee(p.id, p.assignedTo);
   if (action === 'addVoiceEntry')        return addVoiceEntry(p.raw);
   if (action === 'processVoiceEntry')    return processVoiceEntry(p.id);
+  if (action === 'getPhotos')            return getPhotos_(p.projectId, p.taskId);
+  if (action === 'getPhoto')             return getPhoto_(p.id);
+  if (action === 'deletePhoto')          return deletePhoto_(p.id, user);
   if (action === 'addProject')           return addProject({ name: p.name, status: p.status, client: p.client, location: p.location, color: p.color, budget: p.budget, permitNum: p.permitNum }, user);
   return {error: 'Unknown action: ' + action};
+}
+
+// ─── PHOTOS (2026-12-04) ─────────────────────────────────────
+// Photos and short video on tasks and projects. The file goes in the project's
+// own Drive folder (PROJECTS.Folder, the same folder Hazel files email into), so
+// one job has one place for everything. Each upload gets a PHOTOS row.
+//
+// Upload is a POST because a photo blows the URL length the GET actions live
+// under. The browser posts text/plain JSON so there is no CORS preflight.
+//
+// The folder is always chosen here from the project row, never from anything the
+// client sends. Any valid token may upload. Only the owner may remove.
+//
+// Thumb holds a small JPEG (base64) made in the browser, so the app can show
+// thumbnails to crew phones that are not signed in to Mac's Google account.
+// It is never sent in getAppData_, only by getPhotos_, so app load stays light.
+var PHOTO_HEAD = ['ID','ProjectID','TaskID','FileID','URL','Name','Mime','By','CreatedAt','Thumb'];
+var PHOTO_MAX_BYTES = 30 * 1024 * 1024;
+
+function doPost(e) {
+  var out;
+  try {
+    var p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var user = TOKENS[p.t];
+    if (!user) out = {error: 'unauthorized'};
+    else if (p.action === 'uploadPhoto') out = uploadPhoto_(p, user);
+    else out = {error: 'Unknown action: ' + p.action};
+  } catch (err) {
+    out = {error: err.message};
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function photosSheet_(ss) {
+  var sh = ss.getSheetByName('PHOTOS');
+  if (!sh) {
+    sh = ss.insertSheet('PHOTOS');
+    sh.getRange(1, 1, 1, PHOTO_HEAD.length).setValues([PHOTO_HEAD]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+// The project's Drive folder. Reads PROJECTS.Folder; if the row has none, makes
+// a folder in Drive root named after the project and writes the URL back.
+function projectFolder_(ss, projectId) {
+  var sh = ss.getSheetByName('PROJECTS');
+  var v = sh.getDataRange().getValues();
+  var h = v[0];
+  var iId = h.indexOf('ID'), iName = h.indexOf('Name'), iF = h.indexOf('Folder');
+  if (iF < 0) { iF = h.length; sh.getRange(1, iF + 1).setValue('Folder'); }
+  for (var r = 1; r < v.length; r++) {
+    if (String(v[r][iId]) !== String(projectId)) continue;
+    var url = String(v[r][iF] || '');
+    var m = url.match(/folders\/([A-Za-z0-9_-]+)/);
+    if (m) return {folder: DriveApp.getFolderById(m[1]), name: String(v[r][iName])};
+    var f = DriveApp.createFolder(String(v[r][iName] || projectId));
+    sh.getRange(r + 1, iF + 1).setValue(f.getUrl());
+    return {folder: f, name: String(v[r][iName])};
+  }
+  return null;
+}
+
+function uploadPhoto_(p, user) {
+  if (!p.projectId) return {error: 'projectId required'};
+  if (!p.data) return {error: 'no file'};
+  var mime = String(p.mime || 'image/jpeg');
+  if (!/^(image|video)\//.test(mime)) return {error: 'photos and video only'};
+  var bytes = Utilities.base64Decode(p.data);
+  if (bytes.length > PHOTO_MAX_BYTES) return {error: 'too big'};
+  var thumb = String(p.thumb || '');
+  if (thumb.length > 45000) thumb = ''; // a sheet cell holds 50,000 characters
+
+  var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  var taskDesc = '';
+  if (p.taskId) {
+    var tv = ss.getSheetByName('TASKS').getDataRange().getValues();
+    var tId = tv[0].indexOf('ID'), tProj = tv[0].indexOf('Project'), tDesc = tv[0].indexOf('Description');
+    var found = false;
+    for (var i = 1; i < tv.length; i++) {
+      if (String(tv[i][tId]) === String(p.taskId)) {
+        if (String(tv[i][tProj]) !== String(p.projectId)) return {error: 'task is on another project'};
+        taskDesc = String(tv[i][tDesc] || ''); found = true; break;
+      }
+    }
+    if (!found) return {error: 'task not found'};
+  }
+  var pf = projectFolder_(ss, p.projectId);
+  if (!pf) return {error: 'project not found'};
+
+  var ext = (mime.split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace('quicktime', 'mov');
+  var label = (taskDesc || p.note || pf.name).replace(/[\\\/:*?"<>|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  var stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HHmmss');
+  var name = stamp + ' ' + label + ' (' + user.name + ').' + ext;
+  var file = pf.folder.createFile(Utilities.newBlob(bytes, mime, name));
+
+  var id = uid_();
+  var created = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  var row = {ID: id, ProjectID: String(p.projectId), TaskID: String(p.taskId || ''), FileID: file.getId(),
+             URL: file.getUrl(), Name: name, Mime: mime, By: user.name, CreatedAt: created, Thumb: thumb};
+  var lock = LockService.getDocumentLock();
+  lock.waitLock(20000);
+  try {
+    var sh = photosSheet_(ss);
+    var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+    PHOTO_HEAD.forEach(function(k) { if (head.indexOf(k) < 0) { head.push(k); sh.getRange(1, head.length).setValue(k); } });
+    var vals = head.map(function(k) { return row[k] === undefined ? '' : row[k]; });
+    var r = sh.getLastRow() + 1;
+    sh.getRange(r, 1, 1, vals.length).setNumberFormat('@').setValues([vals]);
+  } finally {
+    lock.releaseLock();
+  }
+  delete row.FileID;
+  return {success: true, photo: row};
+}
+
+// Project detail asks with projectId only and gets every photo on the job,
+// task photos included. Task detail adds taskId and gets that task's only.
+function getPhotos_(projectId, taskId) {
+  var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  var sh = ss.getSheetByName('PHOTOS');
+  if (!sh) return {photos: []};
+  var list = readTab_(ss, 'PHOTOS').filter(function(x) {
+    if (String(x.ProjectID) !== String(projectId)) return false;
+    return taskId ? String(x.TaskID) === String(taskId) : true;
+  }).map(function(x) {
+    return {ID: String(x.ID), ProjectID: String(x.ProjectID), TaskID: String(x.TaskID || ''), URL: String(x.URL || ''),
+            Name: String(x.Name || ''), Mime: String(x.Mime || ''), By: String(x.By || ''),
+            CreatedAt: plainCell_(x.CreatedAt), Thumb: String(x.Thumb || '')};
+  });
+  list.sort(function(a, b) { return b.CreatedAt.localeCompare(a.CreatedAt); });
+  return {photos: list};
+}
+
+// Full-size image, served through the API so crew phones can see it without a
+// Google sign-in. Images only; photos are already shrunk to ~1600px on upload.
+function getPhoto_(id) {
+  var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  var hit = readTab_(ss, 'PHOTOS').filter(function(x) { return String(x.ID) === String(id); })[0];
+  if (!hit) return {error: 'not found'};
+  if (!/^image\//.test(String(hit.Mime))) return {error: 'not an image', url: String(hit.URL)};
+  var blob = DriveApp.getFileById(String(hit.FileID)).getBlob();
+  if (blob.getBytes().length > 8 * 1024 * 1024) return {error: 'too big to preview', url: String(hit.URL)};
+  return {mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes())};
+}
+
+// Owner only. The row is archived to PHOTOS_ARCHIVE and the file goes to Drive
+// trash, which Google keeps for 30 days. Nothing is hard-deleted.
+function deletePhoto_(id, user) {
+  if (!user || user.role !== 'owner') return {error: 'owner only'};
+  var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  var sh = ss.getSheetByName('PHOTOS');
+  if (!sh) return {error: 'not found'};
+  var v = sh.getDataRange().getValues();
+  var iId = v[0].indexOf('ID'), iF = v[0].indexOf('FileID');
+  for (var r = 1; r < v.length; r++) {
+    if (String(v[r][iId]) !== String(id)) continue;
+    archiveRow_(ss, 'PHOTOS_ARCHIVE', v[0], v[r], 'Removed in app');
+    try { DriveApp.getFileById(String(v[r][iF])).setTrashed(true); } catch (e) {}
+    sh.deleteRow(r + 1);
+    return {success: true};
+  }
+  return {error: 'not found'};
 }
 
 // ─── AUTH ────────────────────────────────────────────────────

@@ -632,6 +632,20 @@ which is safe to re-run.
 
 ## NEXT BUILDS - photos and Ask Hazel (spec'd 2026-12-04, Mac approved, not started)
 
+**PHOTOS BUILD STATUS (2026-12-04 evening).** Built and tested, NOT live yet.
+- Backend: `doPost` + `uploadPhoto_`, and GET actions `getPhotos`, `getPhoto`,
+  `deletePhoto` (owner only) in `Code_final.gs`. 22 stub checks pass. Pasted into the
+  live "Stringer OS Backend" Code.gs and SAVED, but no new deployment version yet, so
+  the live API is unchanged. Blocked on Mac approving the DriveApp OAuth grant.
+- After approval: run any function in the editor to authorize, Deploy > Manage
+  deployments > Edit > New version, verify owner + crew tokens, then push `index.html`.
+- Frontend: photo section on task detail and project detail (Take photo / From
+  phone), browser shrink to 1600px, thumbs in PHOTOS.Thumb served via getPhotos so
+  crew see them without Google sign-in, full image via getPhoto, owner-only two-tap
+  Remove. 17 Chromium checks pass. **Committed locally, held back from main until the
+  backend version is live**, or every detail page would show a load error.
+- Video: up to 30MB, no inline playback for crew (owner opens in Drive).
+
 Mac's order: **photos first, then calendar, then Ask Hazel.** Start here.
 
 **Project folders already exist (2026-12-04).** PROJECTS has a new column `Folder`
