@@ -259,6 +259,32 @@ button{font-family:inherit;cursor:pointer;}input,select,textarea{font-family:inh
 .phvbody{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;padding:0 12px;}
 .phvbody img{max-width:100%;max-height:100%;object-fit:contain;}
 .phvcap{color:#c3bcab;font-size:14px;padding:12px;text-align:center;}
+.hz{padding-bottom:24px;}
+.hzctx{display:flex;align-items:center;gap:8px;font-size:14px;color:#c3bcab;background:#2b2823;border-radius:4px;padding:8px 12px;margin-bottom:10px;}
+.hzx{margin-left:auto;background:none;border:none;color:#c3bcab;font-size:20px;cursor:pointer;}
+.hzinbox{background:#2b2823;border:1px solid #f0a03f;border-radius:6px;padding:12px;margin-bottom:14px;}
+.hzinboxt{font-size:16px;color:#f2eee4;}
+.hzempty{color:#c3bcab;font-size:15px;line-height:1.7;padding:24px 4px;text-align:center;}
+.hzhello{font-size:20px;color:#f2eee4;margin-bottom:10px;}
+.hzb{max-width:88%;padding:10px 13px;border-radius:12px;margin:8px 0;font-size:16px;line-height:1.45;word-wrap:break-word;}
+.hzme{margin-left:auto;background:#f0a03f;color:#1a1a18;border-bottom-right-radius:3px;}
+.hzbot{background:#2b2823;color:#f2eee4;border-bottom-left-radius:3px;}
+.hzerr{background:#3a2420;color:#f08a76;}
+.hzwait{color:#9a9384;font-style:italic;}
+.hzimg{display:block;max-width:180px;border-radius:6px;margin-bottom:6px;}
+.hzact{font-size:14px;color:#8fc49a;margin-top:6px;}
+.hzact.bad{color:#f08a76;}
+.hzpend{display:flex;align-items:center;gap:10px;font-size:14px;color:#c3bcab;margin-top:10px;}
+.hzpend img{width:48px;height:48px;object-fit:cover;border-radius:4px;}
+.hzbar{display:flex;gap:8px;align-items:flex-end;margin-top:14px;}
+.hzmic{flex:0 0 64px;height:64px;border-radius:50%;border:none;background:#f0a03f;font-size:26px;cursor:pointer;}
+.hzmic.live{background:#e0553f;color:#fff;animation:hzpulse 1s infinite;}
+@keyframes hzpulse{50%{box-shadow:0 0 0 8px rgba(224,85,63,.25);}}
+.hzin{flex:1;min-height:48px;max-height:140px;background:#2b2823;border:1px solid #3d3831;color:#f2eee4;border-radius:6px;padding:12px;font-size:16px;font-family:inherit;resize:vertical;}
+.hzcam,.hzsend{flex:0 0 48px;height:48px;display:flex;align-items:center;justify-content:center;background:#2b2823;border:1px solid #3d3831;border-radius:6px;color:#f2eee4;font-size:20px;cursor:pointer;}
+.hzfoot{display:flex;justify-content:space-between;margin-top:10px;}
+.hzlink{background:none;border:none;color:#9a9384;font-size:14px;cursor:pointer;padding:6px 0;}
+.calitem{opacity:.92;}
 </style>
 </head>
 <body>
@@ -270,7 +296,7 @@ button{font-family:inherit;cursor:pointer;}input,select,textarea{font-family:inh
   </div>
   <div class="content" id="content"></div>
   <div class="bnav" id="bnav" style="display:none">
-    <button class="nbtn" id="nav-inbox" onclick="switchTab('inbox')"><span class="nicon">▤</span><span class="nlabel" id="inbox-label">INBOX</span></button>
+    <button class="nbtn" id="nav-inbox" onclick="switchTab('inbox')"><span class="nicon">◍</span><span class="nlabel" id="inbox-label">HAZEL</span></button>
     <button class="nbtn active" id="nav-mac" onclick="switchTab('mac')"><span class="nicon">◉</span><span class="nlabel">MAC</span></button>
     <!-- RHYTHM hidden 2026-11-05 at Mac's request. Its anchors already feed the MAC tab. rRhythm and all rhythm data/logic stay live underneath. Remove style to bring the tab back. -->
     <button class="nbtn" id="nav-rhythm" style="display:none" onclick="switchTab('rhythm')"><span class="nicon">◔</span><span class="nlabel">RHYTHM</span></button>
@@ -312,7 +338,7 @@ function apiUrl(extra) {
 }
 
 var S = {
-  ph:{}, phMsg:null,
+  ph:{}, phMsg:null, hz:[], hzBusy:false, hzProj:null, hzRec:null, calendar:[],
   user:null,projects:[],tasks:[],shopping:[],personal:[],ideas:[],people:[],voiceInbox:[],trades:[],schedule:[],tasksArchive:[],
   tab:'mac',sv:'today',sf:{vendor:'',project:''},
   projectPage:null,taskPage:null,tradeFilter:'all',
@@ -420,7 +446,7 @@ if (!TOKEN) {
       S.user=d.user; S.projects=d.projects||[]; S.tasks=d.tasks||[];
       S.shopping=d.shopping||[]; S.personal=d.personal||[]; S.ideas=d.ideas||[];
       S.people=d.people||[]; S.voiceInbox=d.voiceInbox||[]; S.trades=d.trades||[];
-      S.schedule=d.schedule||[]; S.tasksArchive=d.tasksArchive||[];
+      S.schedule=d.schedule||[]; S.tasksArchive=d.tasksArchive||[]; S.calendar=d.calendar||[];
       S.tab=d.user.role==='owner'?'mac':'stringer';
       document.getElementById('loading').style.display='none';
       document.getElementById('app').style.display='block';
@@ -467,7 +493,7 @@ function render(){
   }
   var el=document.getElementById('content');
   try{
-    if(S.tab==='inbox')el.innerHTML=rInbox();
+    if(S.tab==='inbox')el.innerHTML=rHazel();
     else if(S.tab==='mac')el.innerHTML=rMac();
     else if(S.tab==='rhythm')el.innerHTML=rRhythm();
     else if(S.tab==='stringer')el.innerHTML=rStringer();
@@ -477,7 +503,7 @@ function render(){
     el.innerHTML='<div class="pad" style="color:#e0553f;font-size:15px;line-height:1.6"><b>Error:</b> '+err.message+'<br><pre style="font-size:13px;white-space:pre-wrap;margin-top:8px">'+err.stack+'</pre></div>';
   }
   var ib=document.getElementById('inbox-label');
-  if(ib){var n=(S.voiceInbox||[]).length;ib.textContent='INBOX'+(n?' ('+n+')':'');}
+  if(ib){var n=(S.voiceInbox||[]).length;ib.textContent='HAZEL'+(n?' ('+n+')':'');}
   setTimeout(function(){var a=document.querySelector('[autofocus]');if(a)a.focus();},50);
 }
 
@@ -765,9 +791,10 @@ function rStringer(){
   if(S.matPage) return rMatDetail();
   if(S.projectPage) return rProjectDetail();
   var own=S.user.role==='owner';
-  var h=own?'<div class="subnav">'+sb('today','TODAY')+sb('sched','SCHEDULE')+sb('projects','PROJECTS')+sb('crew','CREW')+sb('shopping','SHOPPING')+'</div>':'<div class="subnav">'+sb('today','MY DAY')+sb('sched','SCHEDULE')+sb('projects','PROJECTS')+sb('shopping','SHOPPING')+'</div>';
+  var h=own?'<div class="subnav">'+sb('today','TODAY')+sb('sched','SCHEDULE')+sb('projects','PROJECTS')+sb('crew','CREW')+sb('shopping','SHOPPING')+'</div>':'<div class="subnav">'+sb('today','MY DAY')+sb('hazel','HAZEL')+sb('sched','SCHEDULE')+sb('projects','PROJECTS')+sb('shopping','SHOPPING')+'</div>';
   h+='<div class="pad">';
   if(S.sv==='today')h+=rToday();
+  else if(S.sv==='hazel')h+=rHazel();
   else if(S.sv==='sched')h+=rSchedule();
   else if(S.sv==='projects')h+=rProjectList();
   else if(S.sv==='crew')h+=rCrewDay(S.crewWho||'Christian',true);
@@ -796,17 +823,152 @@ function todayStr(){
   return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
 }
 
+// ─── CALENDAR ON SCHEDULE (2026-12-04) ────────────────────────
+// Mac's Google Calendar, read-only, owner only. The backend never sends it to
+// crew. Multi-day all-day events show on every day they cover.
+function calOn(dt){
+  return (S.calendar||[]).filter(function(c){return !c.error&&c.Date<=dt&&(c.EndDate||c.Date)>=dt;});
+}
+function calDates(from){
+  var out={};
+  (S.calendar||[]).forEach(function(c){
+    if(c.error||!c.Date)return;
+    var d=new Date(c.Date+'T12:00:00'),end=c.EndDate||c.Date;
+    for(var i=0;i<31;i++){var ds=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);if(ds>end)break;if(ds>=from)out[ds]=1;d.setDate(d.getDate()+1);}
+  });
+  return Object.keys(out);
+}
+function calItem(c){
+  return'<div class="titem calitem"><div class="trow"><div class="pdot" style="background:#7d8fa6;margin-top:6px"></div><div class="tbody">'+
+    '<div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span style="font-size:16px;font-weight:600;color:#f2eee4">'+(c.AllDay?'All day':esc(c.StartTime)+(c.EndTime?' – '+esc(c.EndTime):''))+'</span>'+
+    '<span style="font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#9fb3cc">'+esc(c.Calendar)+'</span></div>'+
+    '<div class="tdesc" style="margin-top:2px">'+esc(c.Title)+'</div>'+(c.Location?'<div style="font-size:14px;color:#c3bcab;margin-top:3px">'+esc(c.Location)+'</div>':'')+
+    '</div></div></div>';
+}
+
+// ─── HAZEL (2026-12-04) ───────────────────────────────────────
+// Replaces the INBOX tab for Mac and is a HAZEL sub-tab for crew. Talk or type,
+// she answers from the board and can change it. Voice captures from Google still
+// land in VOICE_INBOX and show at the top here for her (or Mac) to sort.
+// The thread lives in memory for the session only.
+function hzSpeakOn(){try{return localStorage.getItem('sos_hzspeak')!=='off';}catch(e){return true;}}
+function hzToggleSpeak(){var on=!hzSpeakOn();try{localStorage.setItem('sos_hzspeak',on?'on':'off');}catch(e){}if(!on&&window.speechSynthesis)speechSynthesis.cancel();render();}
+function hzText(s){return esc(String(s||'')).replace(/\n/g,'<br>');}
+function rHazel(){
+  var own=S.user.role==='owner';
+  var h='<div class="pad hz">';
+  if(S.hzProj){
+    var pr=S.projects.find(function(p){return String(p.ID)===String(S.hzProj);});
+    if(pr)h+='<div class="hzctx">Asking about <b>'+esc(String(pr.Name))+'</b><button class="hzx" onclick="S.hzProj=null;render()">×</button></div>';
+  }
+  if(own){
+    var n=(S.voiceInbox||[]).length;
+    if(n){
+      h+='<div class="hzinbox"><div class="hzinboxt">'+n+' voice capture'+(n>1?'s':'')+' to sort</div><div class="facts" style="margin-top:8px">'+
+        '<button class="bprim" onclick="hzSend(\'Sort my voice inbox.\')">Hazel, sort them</button>'+
+        '<button class="bcan" onclick="S.hzShowInbox=!S.hzShowInbox;render()">'+(S.hzShowInbox?'Hide':'Sort by hand')+'</button></div></div>';
+      if(S.hzShowInbox)(S.voiceInbox||[]).forEach(function(v){h+=viX(v);});
+    }
+  }
+  if(!S.hz.length){
+    h+='<div class="hzempty"><div class="hzhello">Tap the mic and talk.</div>'+
+      (own?'"What\'s on for today?"<br>"Add a task at Aurora, hang the menu board, Mitchell, high."<br>"Mark the hinges bought."'
+          :'"36 by 80 exterior door, which one at Home Depot?"<br>"Doorknob is done."<br>"Add 3 bags of thinset for this job."')+'</div>';
+  }
+  S.hz.forEach(function(m){
+    h+='<div class="hzb '+(m.role==='user'?'hzme':'hzbot')+(m.err?' hzerr':'')+'">'+(m.img?'<img class="hzimg" src="data:image/jpeg;base64,'+m.img+'" alt="">':'')+hzText(m.content);
+    (m.actions||[]).forEach(function(a){h+='<div class="hzact'+(a.ok?'':' bad')+'">'+(a.ok?'✓ ':'✗ ')+esc(a.msg)+'</div>';});
+    h+='</div>';
+  });
+  if(S.hzBusy)h+='<div class="hzb hzbot hzwait">Hazel is thinking…</div>';
+  if(S.hzErr)h+='<div class="phmsg err">'+esc(S.hzErr)+'</div>';
+  if(S.hzImgThumb)h+='<div class="hzpend"><img src="data:image/jpeg;base64,'+S.hzImgThumb+'" alt=""><span>Photo goes with your next message</span><button class="hzx" onclick="S.hzImg=null;S.hzImgThumb=null;render()">×</button></div>';
+  h+='<div class="hzbar">'+
+    '<button class="hzmic'+(S.hzRec?' live':'')+'" onclick="hzMic()" aria-label="Talk">'+(S.hzRec?'■':'🎤')+'</button>'+
+    '<textarea id="hz-in" class="hzin" rows="1" placeholder="'+(S.hzRec?'Listening…':'Ask Hazel')+'"></textarea>'+
+    '<label class="hzcam" aria-label="Add photo">📷<input type="file" accept="image/*" capture="environment" style="display:none" onchange="hzPhoto(this)"></label>'+
+    '<button class="hzsend" onclick="hzSend()" aria-label="Send">➤</button></div>';
+  h+='<div class="hzfoot"><button class="hzlink" onclick="hzToggleSpeak()">Talk back: '+(hzSpeakOn()?'on':'off')+'</button>'+
+    (S.hz.length?'<button class="hzlink" onclick="S.hz=[];if(window.speechSynthesis)speechSynthesis.cancel();render()">New conversation</button>':'')+'</div>';
+  return h+'</div>';
+}
+function hzScroll(){setTimeout(function(){window.scrollTo(0,document.body.scrollHeight);},30);}
+function hzMic(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){S.hzErr='Voice is not available in this browser. Tap the box and use the mic on your keyboard.';render();return;}
+  if(S.hzRec){try{S.hzRec.stop();}catch(e){}return;}
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  var r=new SR(),said='';
+  r.lang='en-US';r.interimResults=true;r.continuous=false;
+  r.onresult=function(e){var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;said=t;var b=document.getElementById('hz-in');if(b)b.value=t;};
+  r.onerror=function(e){S.hzRec=null;if(e.error!=='no-speech'&&e.error!=='aborted')S.hzErr='Mic problem: '+e.error+'. Check the mic permission for this site.';render();};
+  r.onend=function(){S.hzRec=null;render();if(said.trim())hzSend(said.trim(),true);};
+  S.hzRec=r;S.hzErr=null;render();
+  try{r.start();}catch(e){S.hzRec=null;S.hzErr='Mic would not start: '+e.message;render();}
+}
+function hzSay(t){
+  if(!window.speechSynthesis||!t)return;
+  speechSynthesis.cancel();
+  var u=new SpeechSynthesisUtterance(String(t).replace(/[*_#`>]/g,''));u.rate=1.05;u.lang='en-US';
+  speechSynthesis.speak(u);
+}
+function hzPhoto(inp){
+  var f=inp.files&&inp.files[0];inp.value='';if(!f)return;
+  phImg(f).then(function(img){S.hzImg=phJpeg(img,1280,0.75);S.hzImgThumb=phThumb(img);render();hzScroll();})
+    .catch(function(e){S.hzErr=e.message;render();});
+}
+function hzSend(text,voice){
+  if(text===undefined){var b=document.getElementById('hz-in');text=b?b.value:'';}
+  text=String(text||'').trim();
+  if(!text||S.hzBusy)return;
+  S.hz.push({role:'user',content:text,img:S.hzImgThumb||''});
+  var img=S.hzImg||'';S.hzImg=null;S.hzImgThumb=null;S.hzBusy=true;S.hzErr=null;
+  render();hzScroll();
+  var msgs=S.hz.filter(function(m){return !m.err;}).slice(-16).map(function(m){return{role:m.role,content:m.content};});
+  fetch(API,{method:'POST',body:JSON.stringify({t:TOKEN,action:'askHazel',messages:msgs,image:img,projectId:S.hzProj||''})})
+    .then(function(r){return r.json();})
+    .then(function(d){
+      S.hzBusy=false;
+      if(d.error)S.hz.push({role:'assistant',content:d.error,err:true});
+      else{
+        S.hz.push({role:'assistant',content:d.reply,actions:d.actions||[]});
+        if(voice&&hzSpeakOn())hzSay(d.reply);
+        if(d.changed)hzRefresh();
+      }
+      render();hzScroll();
+    })
+    .catch(function(e){S.hzBusy=false;S.hz.push({role:'assistant',content:'Could not reach Hazel. '+e.message,err:true});render();hzScroll();});
+}
+// Pull the board again after Hazel changes it, without leaving the Hazel tab.
+function hzRefresh(){
+  fetch(apiUrl()).then(function(r){return r.json();}).then(function(d){
+    if(d.error)return;
+    S.projects=d.projects||S.projects;S.tasks=d.tasks||S.tasks;S.shopping=d.shopping||S.shopping;
+    S.schedule=d.schedule||S.schedule;S.voiceInbox=d.voiceInbox||[];S.calendar=d.calendar||[];
+    render();
+  }).catch(function(){});
+}
+function hzAskAbout(pid){
+  S.projectPage=null;S.taskPage=null;
+  if(S.user.role==='owner')switchTab('inbox');else svSwitch('hazel');
+  S.hzProj=pid;render();window.scrollTo(0,0);
+}
+
 function rSchedule(){
   var own=S.user.role==='owner';
   var td=todayStr();
   var upcoming=S.schedule.filter(function(e){return e.Date>=td;});
-  var dates=[...new Set(upcoming.map(function(e){return e.Date;}))].sort();
+  var dates=[...new Set(upcoming.map(function(e){return e.Date;}).concat(own?calDates(td):[]))].sort();
   var h='';
+  if(own&&(S.calendar||[]).some(function(c){return c.error;}))h+='<div class="phmsg">Google Calendar is not connected yet.</div>';
   if(!dates.length)h+='<div class="empty">Nothing scheduled</div>';
   dates.forEach(function(dt){
-    h+=sl(dayLabel(dt),upcoming.filter(function(e){return e.Date===dt;}).length,dates.indexOf(dt)>0?'margin-top:20px':'');
-    var entries=upcoming.filter(function(e){return e.Date===dt;}).sort(function(a,b){return timeMin(a.StartTime)-timeMin(b.StartTime);});
-    entries.forEach(function(e){h+=schedItem(e,own);});
+    var entries=upcoming.filter(function(e){return e.Date===dt;});
+    var cals=own?calOn(dt):[];
+    h+=sl(dayLabel(dt),entries.length+cals.length,dates.indexOf(dt)>0?'margin-top:20px':'');
+    var rows=entries.map(function(e){return{k:timeMin(e.StartTime),h:schedItem(e,own)};})
+      .concat(cals.map(function(c){return{k:c.AllDay?-1:timeMin(c.StartTime),h:calItem(c)};}));
+    rows.sort(function(a,b){return a.k-b.k;}).forEach(function(r){h+=r.h;});
   });
   if(own){
     h+=S.sadd?schedAddForm():'<button class="addbtn" onclick="S.sadd=true;render()">+ Add schedule entry</button>';
@@ -917,6 +1079,7 @@ function rProjectDetail(){
   if(bought.length)h+='<div style="font-size:14px;color:#9a9384;padding:8px 0">+ '+bought.length+' bought</div>';
   h+=S.as?asfFull():'<button class="addbtn" onclick="startAS()">+ Add material</button>';
   h+=phSection(proj.ID,'');
+  h+='<button class="addbtn" style="margin-top:20px" onclick="hzAskAbout(\''+String(proj.ID).replace(/'/g,"\\'")+'\')">Ask Hazel about this job</button>';
   return h+'</div>';
 }
 
