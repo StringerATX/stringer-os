@@ -651,7 +651,11 @@ which is safe to re-run.
 - Frontend: Photos section on task detail and project detail (Take photo / From phone),
   shrink to 1600px JPEG 0.8, 320px thumb in PHOTOS.Thumb (<=45k chars), video <=30MB.
 
-**CALENDAR + HAZEL TAB (built 2026-12-04 night, being deployed as one version).**
+**CALENDAR + HAZEL TAB - LIVE (backend Version 44 + frontend, 2026-12-04 7:15 PM).** Version 43 is the rollback.
+- Verified live: owner payload carries 22 calendar events from Myer's Creek, MAC -
+  Personal, Stringer, Finances; Mitchell gets `calendar: []`, no Budget, 12 tasks. Photos
+  still answer. `askHazel` answers "not switched on" until Mac adds `ANTHROPIC_KEY`.
+  **Hazel has NOT had a real round trip yet** - first test owed once the key is in.
 - Calendar: `calendarEvents_()` reads every OWNED calendar except "MAC's DAY" (the
   rhythm blocks the MAC tab already shows), holidays and moon phases, today + 14 days.
   Sent as `calendar` in `getAppData_` **owner only** (crew get `[]`, Mac's calendar has
