@@ -663,6 +663,13 @@ which is safe to re-run.
   reply. Verified live: Mac gets real answers (task count + Monday calendar), Mitchell
   is refused the budget and sees only his tasks, all three asks logged in ASKS.
   Owner questions take ~15s; crew ~5s (smaller board).
+- **CHANGES LOG - LIVE (Version 46, 2026-12-04 7:42 PM).** `logChange_` writes every
+  app write (doGet actions, photo uploads, and each in-app Hazel tool call as
+  "<name> via Hazel") to a `CHANGES` tab: When, By, Action, Detail, Result. Reads
+  (`getPhotos`, `getPhoto`) are skipped; whole-list saves are summarized; logging is
+  wrapped so it can never fail the write. Verified live with a Mitchell write to a
+  nonexistent task (logged as FAILED not found, nothing changed). The Hazel chat's
+  sweep reads CHANGES and cross-checks crew edits against email/chats/memory.
 - The hazel-ops skill was updated (Mac to save the card) so every full sweep reads
   ASKS, PHOTOS and pending VOICE_INBOX and reports a FROM THE APP section.
 - Calendar: `calendarEvents_()` reads every OWNED calendar except "MAC's DAY" (the
