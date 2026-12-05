@@ -245,6 +245,20 @@ button{font-family:inherit;cursor:pointer;}input,select,textarea{font-family:inh
 .cdesc.done{color:#9a9384;text-decoration:line-through;}
 .cmeta{font-size:14px;color:#c3bcab;margin-top:4px;letter-spacing:.06em;}
 .crewfoot{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#1a1a18;border-top:1px solid #3d3831;padding:10px 16px 14px;text-align:center;font-size:13px;color:#9a9384;letter-spacing:.15em;text-transform:uppercase;}
+.phacts{display:flex;gap:8px;margin-top:4px;}
+.phbtn{flex:1;text-align:center;background:#2b2823;border:1px solid #3d3831;color:#e8e2d4;padding:14px 8px;border-radius:4px;font-size:16px;cursor:pointer;}
+.phmsg{font-size:14px;color:#c3bcab;padding:10px 0;}
+.phmsg.err{color:#f08a76;}
+.phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin-top:10px;}
+.phtile{position:relative;aspect-ratio:1/1;padding:0;border:1px solid #3d3831;border-radius:4px;overflow:hidden;background:#2b2823;cursor:pointer;}
+.phtile img{width:100%;height:100%;object-fit:cover;display:block;}
+.phnone{color:#9a9384;font-size:12px;letter-spacing:.12em;}
+.phplay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:28px;color:#fff;text-shadow:0 1px 4px #000;}
+.phview{position:fixed;inset:0;background:rgba(10,10,9,.96);z-index:200;display:flex;flex-direction:column;}
+.phvbar{display:flex;gap:8px;padding:12px;align-items:center;flex-wrap:wrap;}
+.phvbody{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;padding:0 12px;}
+.phvbody img{max-width:100%;max-height:100%;object-fit:contain;}
+.phvcap{color:#c3bcab;font-size:14px;padding:12px;text-align:center;}
 </style>
 </head>
 <body>
@@ -298,6 +312,7 @@ function apiUrl(extra) {
 }
 
 var S = {
+  ph:{}, phMsg:null,
   user:null,projects:[],tasks:[],shopping:[],personal:[],ideas:[],people:[],voiceInbox:[],trades:[],schedule:[],tasksArchive:[],
   tab:'mac',sv:'today',sf:{vendor:'',project:''},
   projectPage:null,taskPage:null,tradeFilter:'all',
@@ -901,6 +916,7 @@ function rProjectDetail(){
   needed.forEach(function(s){h+=shX(s,true);});
   if(bought.length)h+='<div style="font-size:14px;color:#9a9384;padding:8px 0">+ '+bought.length+' bought</div>';
   h+=S.as?asfFull():'<button class="addbtn" onclick="startAS()">+ Add material</button>';
+  h+=phSection(proj.ID,'');
   return h+'</div>';
 }
 
@@ -911,6 +927,152 @@ function tiDetail(t){
 
 function notePreview(n){var s=String(n||'').trim().replace(/\s+/g,' ');if(!s)return'';return s.length>55?s.slice(0,55)+'…':s;}
 function firstUrl(n){var m=String(n||'').match(/https?:\/\/[^\s]+/);return m?m[0]:'';}
+
+// ─── PHOTOS (2026-12-04) ──────────────────────────────────────
+// Camera and gallery on task detail and project detail. Photos are shrunk in the
+// browser (crew are on cell data) and posted to doPost, which drops them in the
+// project's Drive folder and logs a PHOTOS row. Thumbnails ride along as a small
+// JPEG so crew phones can see them without a Google sign-in.
+// Cache is per page: 'p:<projectId>' for the whole job, 't:<taskId>' for one task.
+var PH_MAX_VIDEO = 30*1024*1024;
+function phKey(pid,tid){return tid?'t:'+tid:'p:'+pid;}
+function phSection(pid,tid){
+  var k=phKey(pid,tid),c=S.ph[k];
+  if(!c){S.ph[k]={loading:true,list:[]};setTimeout(function(){phLoad(pid,tid);},0);c=S.ph[k];}
+  var a=JSON.stringify(String(pid)).replace(/"/g,'&quot;'),b=JSON.stringify(String(tid||'')).replace(/"/g,'&quot;');
+  var h=sl('Photos',c.loading?'…':c.list.length,'margin-top:20px');
+  h+='<div class="phacts"><label class="phbtn">Take photo<input type="file" accept="image/*" capture="environment" style="display:none" onchange="phPick(this,'+a+','+b+')"></label>'+
+     '<label class="phbtn">From phone<input type="file" accept="image/*,video/*" multiple style="display:none" onchange="phPick(this,'+a+','+b+')"></label></div>';
+  if(S.phMsg&&S.phMsg.k===k)h+='<div class="phmsg'+(S.phMsg.err?' err':'')+'">'+esc(S.phMsg.text)+'</div>';
+  if(c.err)h+='<div class="empty">Photos did not load. '+esc(c.err)+'</div>';
+  else if(!c.loading&&!c.list.length)h+='<div class="empty">No photos yet</div>';
+  if(c.list.length){
+    h+='<div class="phgrid">';
+    c.list.forEach(function(p){
+      var vid=/^video\//.test(p.Mime);
+      h+='<button class="phtile" onclick="phOpen(\''+String(p.ID).replace(/'/g,"\\'")+'\')">'+
+        (p.Thumb?'<img src="data:image/jpeg;base64,'+p.Thumb+'" alt="">':(vid?'':'<span class="phnone">PHOTO</span>'))+
+        (vid?'<span class="phplay">▶</span>':'')+'</button>';
+    });
+    h+='</div>';
+  }
+  return h;
+}
+function phLoad(pid,tid){
+  var k=phKey(pid,tid);
+  var q={action:'getPhotos',projectId:pid};if(tid)q.taskId=tid;
+  apiCall(q).then(function(d){
+    if(d.error)S.ph[k]={list:[],err:String(d.error)};
+    else S.ph[k]={list:d.photos||[]};
+    render();
+  }).catch(function(e){S.ph[k]={list:[],err:e.message};render();});
+}
+function phFind(id){
+  for(var k in S.ph){var hit=((S.ph[k]&&S.ph[k].list)||[]).find(function(p){return String(p.ID)===String(id);});if(hit)return hit;}
+  return null;
+}
+function phSay(k,text,err){S.phMsg={k:k,text:text,err:!!err};render();}
+
+function phPick(inp,pid,tid){
+  var files=Array.prototype.slice.call(inp.files||[]);inp.value='';
+  if(!files.length)return;
+  var k=phKey(pid,tid),n=files.length,i=0,ok=0,bad=[];
+  function next(){
+    if(i>=n){
+      S.ph[phKey(pid,'')]=null; // project view picks the new ones up next time
+      if(tid)S.ph[k]=S.ph[k]||{list:[]};
+      phSay(k,bad.length?(ok+' saved. '+bad.join(' ')):(ok===1?'Saved to the project folder.':ok+' saved to the project folder.'),!!bad.length);
+      return;
+    }
+    var f=files[i++];
+    phSay(k,'Uploading '+i+' of '+n+'…');
+    phPrep(f).then(function(x){
+      if(x.skip){bad.push(x.skip);return next();}
+      return fetch(API,{method:'POST',body:JSON.stringify({t:TOKEN,action:'uploadPhoto',projectId:pid,taskId:tid||'',mime:x.mime,data:x.data,thumb:x.thumb})})
+        .then(function(r){return r.json();})
+        .then(function(d){
+          if(d.error){bad.push(f.name+' failed ('+d.error+').');}
+          else{ok++;var c=S.ph[k];if(c&&c.list)c.list.unshift(d.photo);}
+          next();
+        });
+    }).catch(function(e){bad.push((f.name||'File')+' failed ('+e.message+').');next();});
+  }
+  next();
+}
+// Photos: long edge 1600px, JPEG 0.8. Thumb: 320px, stepped down until it fits
+// a sheet cell. Video: sent as-is up to PH_MAX_VIDEO, thumb from the first frame.
+function phPrep(f){
+  if(/^video\//.test(f.type)){
+    if(f.size>PH_MAX_VIDEO)return Promise.resolve({skip:(f.name||'Video')+' is over 30MB. Short clips only.'});
+    return Promise.all([phRead(f),phVidThumb(f)]).then(function(r){return{mime:f.type,data:r[0],thumb:r[1]};});
+  }
+  return phImg(f).then(function(img){
+    return{mime:'image/jpeg',data:phJpeg(img,1600,0.8),thumb:phThumb(img)};
+  });
+}
+function phRead(f){
+  return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1]);};r.onerror=function(){rej(new Error('could not read file'));};r.readAsDataURL(f);});
+}
+function phImg(f){
+  return new Promise(function(res,rej){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){URL.revokeObjectURL(u);res(im);};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('not a readable image'));};im.src=u;});
+}
+function phJpeg(src,edge,q){
+  var w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;
+  var s=Math.min(1,edge/Math.max(w,h)),c=document.createElement('canvas');
+  c.width=Math.round(w*s);c.height=Math.round(h*s);
+  c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',q).split(',')[1];
+}
+function phThumb(src){
+  var q=0.6,t=phJpeg(src,320,q);
+  while(t.length>45000&&q>0.2){q-=0.15;t=phJpeg(src,240,q);}
+  return t.length>45000?'':t;
+}
+function phVidThumb(f){
+  return new Promise(function(res){
+    var u=URL.createObjectURL(f),v=document.createElement('video'),done=false;
+    function fin(t){if(done)return;done=true;URL.revokeObjectURL(u);res(t||'');}
+    v.muted=true;v.playsInline=true;v.preload='auto';
+    v.onloadeddata=function(){try{v.currentTime=Math.min(0.5,(v.duration||1)/2);}catch(e){fin('');}};
+    v.onseeked=function(){try{fin(phThumb(v));}catch(e){fin('');}};
+    v.onerror=function(){fin('');};
+    setTimeout(function(){fin('');},5000);
+    v.src=u;
+  });
+}
+
+// Full-size viewer. Built as its own overlay outside render() so a background
+// re-render cannot wipe it mid-load.
+function phOpen(id){
+  var p=phFind(id);if(!p)return;
+  var own=S.user.role==='owner',vid=/^video\//.test(p.Mime);
+  var ov=document.createElement('div');ov.className='phview';ov.id='phview';
+  ov.innerHTML='<div class="phvbar"><button class="bcan" onclick="phClose()">Close</button>'+
+    (own&&p.URL?'<a class="td-attach" href="'+esc(p.URL)+'" target="_blank" rel="noopener">Open in Drive</a>':'')+
+    (own?'<button class="bcan" id="phdel" onclick="phDel(\''+String(p.ID).replace(/'/g,"\\'")+'\')">Remove</button>':'')+'</div>'+
+    '<div class="phvbody" id="phvbody">'+(vid?'<div class="phmsg">Video saved in the project folder.'+(own?' Open in Drive to play it.':'')+'</div>':'<div class="phmsg">Loading…</div>')+'</div>'+
+    '<div class="phvcap">'+esc(p.By)+' · '+esc(p.CreatedAt)+'</div>';
+  document.body.appendChild(ov);
+  if(vid)return;
+  apiCall({action:'getPhoto',id:id}).then(function(d){
+    var b=document.getElementById('phvbody');if(!b)return;
+    if(d.error)b.innerHTML='<div class="phmsg err">Could not load the full photo ('+esc(d.error)+').</div>'+(p.Thumb?'<img src="data:image/jpeg;base64,'+p.Thumb+'" alt="">':'');
+    else b.innerHTML='<img src="data:'+esc(d.mime)+';base64,'+d.data+'" alt="">';
+  }).catch(function(e){var b=document.getElementById('phvbody');if(b)b.innerHTML='<div class="phmsg err">'+esc(e.message)+'</div>';});
+}
+function phClose(){var o=document.getElementById('phview');if(o)o.remove();}
+// Two taps, no browser confirm dialog: first tap arms, second removes.
+function phDel(id){
+  var b=document.getElementById('phdel');
+  if(b&&!b.dataset.armed){b.dataset.armed='1';b.textContent='Tap again to remove';b.style.background='#e0553f';b.style.color='#fff';return;}
+  phClose();
+  var kept={};
+  for(var k in S.ph){if(!S.ph[k]||!S.ph[k].list)continue;kept[k]=S.ph[k].list;S.ph[k].list=S.ph[k].list.filter(function(p){return String(p.ID)!==String(id);});}
+  render();
+  apiCall({action:'deletePhoto',id:id}).then(function(d){
+    if(d.error){for(var k in kept){if(S.ph[k])S.ph[k].list=kept[k];}render();alert('Could not remove the photo: '+d.error);}
+  });
+}
 
 function rTaskDetail(){
   var t=S.tasks.find(function(x){return String(x.ID)===String(S.taskPage);});
@@ -936,6 +1098,7 @@ function rTaskDetail(){
   h+='<div class="td-slabel" style="margin-top:18px">Notes</div>';
   h+='<textarea id="tn-'+t.ID+'" class="td-notes" placeholder="Add notes, a Drive/Photos link, details...">'+esc(String(t.Notes||''))+'</textarea>';
   h+='<div class="facts"><button class="bprim" onclick="saveTaskNotes(\''+t.ID+'\')">Save Notes</button>'+(url?'<a class="td-attach" href="'+esc(url)+'" target="_blank" rel="noopener">Open Attachment</a>':'')+'</div>';
+  h+=phSection(t.Project,t.ID);
   if(S.user.role==='owner'){
     if(S.tdDel){
       h+='<div class="td-del"><div class="td-slabel" style="margin-top:0">Delete this task?</div><input class="finput" id="td-reason-'+t.ID+'" placeholder="Reason (optional) — e.g. completed, duplicate" autofocus><div class="facts"><button class="bprim" style="background:#e0553f" onclick="confirmDelTask(\''+t.ID+'\')">Confirm delete</button><button class="bcan" onclick="S.tdDel=false;render()">Cancel</button></div><div class="td-delnote">Saved to TASKS_ARCHIVE with today\'s date and your reason — recoverable there.</div></div>';
@@ -1391,10 +1554,10 @@ function confirmDelProject(id){
     alert('Project not deleted: '+(e&&e.message?e.message:'network error'));
   });
 }
-function openProject(id){S.projectPage=id;S.taskPage=null;S.matPage=null;S.tradeFilter='all';S.at=null;S.as=false;S.pDel=null;render();}
+function openProject(id){S.ph['p:'+id]=null;S.phMsg=null;S.projectPage=id;S.taskPage=null;S.matPage=null;S.tradeFilter='all';S.at=null;S.as=false;S.pDel=null;render();}
 // Remember where the list was scrolled so closing the detail page lands back on
 // the same spot - after a DONE, the next task sits where the finished one was.
-function openTask(id){S.listScroll=window.scrollY;S.taskPage=id;S.et=null;S.tdDel=false;S.tdEditDesc=false;render();window.scrollTo(0,0);}
+function openTask(id){S.ph['t:'+id]=null;S.phMsg=null;S.listScroll=window.scrollY;S.taskPage=id;S.et=null;S.tdDel=false;S.tdEditDesc=false;render();window.scrollTo(0,0);}
 function closeTask(){S.taskPage=null;S.tdDel=false;S.tdEditDesc=false;render();window.scrollTo(0,S.listScroll||0);}
 // Materials open the same detail page whether you came from the SHOPPING tab or
 // from inside a project, so there is one material page, not two.
