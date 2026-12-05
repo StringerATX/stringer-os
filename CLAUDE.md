@@ -655,7 +655,16 @@ which is safe to re-run.
 - Verified live: owner payload carries 22 calendar events from Myer's Creek, MAC -
   Personal, Stringer, Finances; Mitchell gets `calendar: []`, no Budget, 12 tasks. Photos
   still answer. `askHazel` answers "not switched on" until Mac adds `ANTHROPIC_KEY`.
-  **Hazel has NOT had a real round trip yet** - first test owed once the key is in.
+- **HAZEL LIVE (Version 45, 2026-12-04 7:29 PM).** Key added by Mac via Script
+  Properties (Claude Console, plan-included API credit, key set to never expire).
+  Version 44 returned "Done." with no text for Mac: the model thinks first and
+  `max_tokens: 1024` was all spent on thinking against Mac's ~16.5k-token board
+  (`stop_reason: max_tokens`, `thinking_tokens: 1024`). Fixed with 4096 plus a fallback
+  reply. Verified live: Mac gets real answers (task count + Monday calendar), Mitchell
+  is refused the budget and sees only his tasks, all three asks logged in ASKS.
+  Owner questions take ~15s; crew ~5s (smaller board).
+- The hazel-ops skill was updated (Mac to save the card) so every full sweep reads
+  ASKS, PHOTOS and pending VOICE_INBOX and reports a FROM THE APP section.
 - Calendar: `calendarEvents_()` reads every OWNED calendar except "MAC's DAY" (the
   rhythm blocks the MAC tab already shows), holidays and moon phases, today + 14 days.
   Sent as `calendar` in `getAppData_` **owner only** (crew get `[]`, Mac's calendar has
