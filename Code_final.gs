@@ -122,6 +122,12 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
+// Run from the editor to (re)grant Drive. Google's consent screen can leave the
+// Drive box unticked; uploads then fail with 'permission to call DriveApp'.
+function checkDriveAccess() {
+  Logger.log('Drive OK: ' + DriveApp.getRootFolder().getName());
+}
+
 function photosSheet_(ss) {
   var sh = ss.getSheetByName('PHOTOS');
   if (!sh) {

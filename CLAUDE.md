@@ -630,23 +630,28 @@ which is safe to re-run.
   skip both ways, the no-double-pull guard, a failed sheet write losing nothing, the
   per-run cap, blank titles, and an inserted VOICE_INBOX column.
 
-## NEXT BUILDS - photos and Ask Hazel (spec'd 2026-12-04, Mac approved, not started)
+## NEXT BUILDS - photos (LIVE) and Ask Hazel (spec'd 2026-12-04, Mac approved)
 
-**PHOTOS BUILD STATUS (2026-12-04 evening).** Built and tested, NOT live yet.
-- Backend: `doPost` + `uploadPhoto_`, and GET actions `getPhotos`, `getPhoto`,
-  `deletePhoto` (owner only) in `Code_final.gs`. 22 stub checks pass. Pasted into the
-  live "Stringer OS Backend" Code.gs and SAVED, but no new deployment version yet, so
-  the live API is unchanged. Blocked on Mac approving the DriveApp OAuth grant.
-- After approval: run any function in the editor to authorize, Deploy > Manage
-  deployments > Edit > New version, verify owner + crew tokens, then push `index.html`.
-- Frontend: photo section on task detail and project detail (Take photo / From
-  phone), browser shrink to 1600px, thumbs in PHOTOS.Thumb served via getPhotos so
-  crew see them without Google sign-in, full image via getPhoto, owner-only two-tap
-  Remove. 17 Chromium checks pass. **Committed locally, held back from main until the
-  backend version is live**, or every detail page would show a load error.
-- Video: up to 30MB, no inline playback for crew (owner opens in Drive).
+**PHOTOS - LIVE (backend Version 43 + frontend, 2026-12-04 6:59 PM).** Version 42 is the rollback.
+- Backend: `doPost` + `uploadPhoto_`, GET `getPhotos`, `getPhoto`, `deletePhoto` (owner
+  only). Files land in the project's `Folder` from PROJECTS; each upload logs a `PHOTOS`
+  row (ID, ProjectID, TaskID, FileID, URL, Name, Mime, By, CreatedAt, Thumb). Remove
+  archives the row to `PHOTOS_ARCHIVE` and sends the file to Drive trash.
+- Verified LIVE: owner photo upload and Mitchell video upload into the Circle Drive
+  folder, crew getPhotos sees both with thumbs, crew getPhoto gets the full image, crew
+  deletePhoto gets `owner only`, owner delete removed both test files. Owner and crew
+  app loads unchanged (crew still has no Budget). 22 stub checks + 17 Chromium checks.
+- **Gotcha that cost a round trip:** Google's consent screen has per-scope checkboxes.
+  The first grant left Drive unticked, so the editor runs passed but every upload failed
+  with "permission to call DriveApp". `checkDriveAccess()` exists to re-trigger consent;
+  tell Mac to tick Select all. It is in the editor head and `Code_final.gs` but not in
+  Version 43 (it is only ever run from the editor, so that does not matter).
+- Crew can upload photos and video and see every photo in the app. Video plays only
+  from Drive; Mac's call is to share project folders with crew if they need that.
+- Frontend: Photos section on task detail and project detail (Take photo / From phone),
+  shrink to 1600px JPEG 0.8, 320px thumb in PHOTOS.Thumb (<=45k chars), video <=30MB.
 
-Mac's order: **photos first, then calendar, then Ask Hazel.** Start here.
+Mac's order: **photos first, then calendar, then Ask Hazel.** Photos are done; calendar is next.
 
 **Project folders already exist (2026-12-04).** PROJECTS has a new column `Folder`
 (col M) holding each active project's Google Drive folder URL. Hazel's morning sweep
