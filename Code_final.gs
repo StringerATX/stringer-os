@@ -144,7 +144,7 @@ function checkCalendarAccess() {
 // filtered, but the filter is not the gate.
 var HZ = {
   MODEL: 'claude-sonnet-5-5',
-  MAX_TOKENS: 1024,
+  MAX_TOKENS: 4096,  // she thinks before answering; 1024 ran out on Mac's full board
   CAP: {owner: 300, crew: 40, work: 40},  // questions per person per day
   TURNS: 6                                  // tool round trips per question
 };
@@ -358,7 +358,8 @@ function askHazel_(p, user) {
     })});
   }
   try { logAsk_(user, question, reply, actions); } catch (e) {}
-  return {success: true, reply: reply || 'Done.', actions: actions, changed: actions.some(function(a) { return a.ok; })};
+  if (!reply) reply = actions.length ? 'Done.' : 'I ran out of room on that one. Ask it a shorter way.';
+  return {success: true, reply: reply, actions: actions, changed: actions.some(function(a) { return a.ok; })};
 }
 
 function logAsk_(user, q, a, actions) {
