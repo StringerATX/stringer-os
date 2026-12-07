@@ -10,7 +10,6 @@ var TOKENS = {
   'REDACTED_OWNER_TOKEN':       { name: 'Mac',      role: 'owner' },
   'REDACTED_CREW_TOKEN_1': { name: 'Christian', role: 'crew'  },
   'REDACTED_CREW_TOKEN_2':  { name: 'Mitchell',  role: 'crew'  },
-  'REDACTED_WORK_TOKEN':     { name: 'Tracy',     role: 'work'  },
 };
 
 var TRADES = [
@@ -627,7 +626,6 @@ function getSessionUser_() {
     'REDACTED_OWNER_EMAIL':       { name: 'Mac',      role: 'owner' },
     'REDACTED_CREW_EMAIL_1':{ name: 'Christian', role: 'crew'  },
     'REDACTED_CREW_EMAIL_2': { name: 'Mitchell',  role: 'crew'  },
-    'REDACTED_WORK_EMAIL':     { name: 'Tracy',     role: 'work'  },
   };
   var email = Session.getActiveUser().getEmail();
   var u = USERS[email];

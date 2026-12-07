@@ -19,7 +19,7 @@ capture **Inbox with triage**.
 
 - **Owner:** Mac (role `owner`, sees everything)
 - **Crew:** Christian, Mitchell (role `crew`, see their own tasks + schedule + shopping)
-- **Office/work:** Tracy (role `work`)
+- **Office/work:** Tracy (role `work`) - **access removed 2026-12-06**, no token
 
 ## Architecture
 
@@ -39,8 +39,8 @@ Google Sheet = database · Apps Script = JSON API · GitHub Pages = frontend hos
 
 ## Auth / tokens
 
-Access is by `?t=<token>` URL param. There are four per-user tokens — owner (Mac),
-two crew (Christian, Mitchell), and work (Tracy). **The token values and their
+Access is by `?t=<token>` URL param. There are three per-user tokens — owner (Mac) and
+two crew (Christian, Mitchell). Tracy's work token was removed 2026-12-06. **The token values and their
 format are intentionally NOT documented here** — get them from Mac or the deployed
 `Code.gs` `TOKENS` map. The token is the *only* security and the exec URL is already
 public in `index.html`, so never publish a token or anything that reveals its
@@ -527,7 +527,7 @@ and the row stays readable in the Archive tab and restorable via "Recently delet
   need one more proxy sweep or a hand-entered date; after that the column carries it.
 
 **Roadmap:**
-1. **Rotate the owner token** — needs Mac present. Change the owner token string in
+1. ~~**Rotate the owner token**~~ **DONE 2026-12-06 (Version 48).** Needs Mac present. Change the owner token string in
    the live `Code.gs` `TOKENS` map, **redeploy as a New version**, then update
    anywhere Mac's app bookmark embeds `?t=`. Crew/work tokens are unaffected unless
    rotated too. Do not do this without Mac, or he loses app access from his phone.
@@ -650,6 +650,16 @@ which is safe to re-run.
   from Drive; Mac's call is to share project folders with crew if they need that.
 - Frontend: Photos section on task detail and project detail (Take photo / From phone),
   shrink to 1600px JPEG 0.8, 320px thumb in PHOTOS.Thumb (<=45k chars), video <=30MB.
+
+**OWNER TOKEN ROTATED + TRACY REMOVED - LIVE (Version 48, 2026-12-06 8:21 PM).** Mac
+is ending the Tracy/BizStreamlined arrangement. Her token AND her email entry in
+`getSessionUser_` are gone, from the live script and from `Code_final.gs`. Owner token
+replaced with a new random value (only in the live `Code.gs` and Mac's phone bookmark).
+Verified live: new owner token loads as owner; old owner token and Tracy's token both get
+the HTML page, not JSON (rejected); Mitchell unchanged. **Rolling back to Version 47
+brings back the OLD owner token and Tracy's access** - if you must roll back, re-apply
+this change. Any local `Code_DEPLOY_LOCAL.gs` holds the dead old tokens; regenerate from
+the live editor, not from it. Tasks still assigned to Tracy stay in TASKS.
 
 **AREAS STRIP - LIVE (backend Version 47 + frontend, 2026-12-06 7:51 PM).** Version 46 is the rollback.
 - New sheet tab `AREAS` (Area, Kind, Chat, Next step, Who, Last moved, Notes). Kind is
