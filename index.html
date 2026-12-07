@@ -285,6 +285,16 @@ button{font-family:inherit;cursor:pointer;}input,select,textarea{font-family:inh
 .hzfoot{display:flex;justify-content:space-between;margin-top:10px;}
 .hzlink{background:none;border:none;color:#9a9384;font-size:14px;cursor:pointer;padding:6px 0;}
 .calitem{opacity:.92;}
+.areas{display:flex;flex-direction:column;gap:6px;margin-bottom:18px;}
+.arow{display:block;width:100%;text-align:left;background:#2b2823;border:1px solid #3d3831;border-radius:6px;padding:10px 12px;color:#f2eee4;cursor:pointer;font-family:inherit;}
+.atop{display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
+.aname{font-size:16px;font-weight:600;color:#f2eee4;}
+.adays{font-size:14px;color:#c3bcab;white-space:nowrap;}
+.adays.late{color:#f06a52;font-weight:700;}
+.anext{font-size:15px;color:#c3bcab;margin-top:4px;line-height:1.35;}
+.anext.empty{font-style:italic;color:#9a9384;}
+.aedit{cursor:default;}
+.ainput{width:100%;box-sizing:border-box;margin-top:8px;background:#1e1c19;border:1px solid #3d3831;color:#f2eee4;border-radius:6px;padding:10px;font-size:16px;font-family:inherit;resize:vertical;}
 </style>
 </head>
 <body>
@@ -338,7 +348,7 @@ function apiUrl(extra) {
 }
 
 var S = {
-  ph:{}, phMsg:null, hz:[], hzBusy:false, hzProj:null, hzRec:null, calendar:[],
+  ph:{}, phMsg:null, areas:[], areaEdit:null, areaErr:null, hz:[], hzBusy:false, hzProj:null, hzRec:null, calendar:[],
   user:null,projects:[],tasks:[],shopping:[],personal:[],ideas:[],people:[],voiceInbox:[],trades:[],schedule:[],tasksArchive:[],
   tab:'mac',sv:'today',sf:{vendor:'',project:''},
   projectPage:null,taskPage:null,tradeFilter:'all',
@@ -446,7 +456,7 @@ if (!TOKEN) {
       S.user=d.user; S.projects=d.projects||[]; S.tasks=d.tasks||[];
       S.shopping=d.shopping||[]; S.personal=d.personal||[]; S.ideas=d.ideas||[];
       S.people=d.people||[]; S.voiceInbox=d.voiceInbox||[]; S.trades=d.trades||[];
-      S.schedule=d.schedule||[]; S.tasksArchive=d.tasksArchive||[]; S.calendar=d.calendar||[];
+      S.schedule=d.schedule||[]; S.tasksArchive=d.tasksArchive||[]; S.calendar=d.calendar||[]; S.areas=d.areas||[];
       S.tab=d.user.role==='owner'?'mac':'stringer';
       document.getElementById('loading').style.display='none';
       document.getElementById('app').style.display='block';
@@ -703,8 +713,61 @@ function doTriage(id){
 // The MAC tab is now the day. Timed rhythm first, laid out from the wake stamp,
 // then the droppable anytime items, then work, then one-off responsibilities.
 // It is a framework for the day, not a scorecard - nothing here scolds.
+// ─── AREAS STRIP (2026-12-06) ─────────────────────────────────
+// Top of the MAC tab, owner only (the backend never sends areas to crew). One row
+// per area that is not done: name, next step, days since Last moved. The day count
+// goes red at 5+ days, but only for Kind = push; rhythm areas are not meant to move
+// on a clock. Tap a row to edit Next step; saving stamps Last moved with today.
+function areaDays(d){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(d||'')))return null;
+  var a=new Date(d+'T12:00:00'),b=new Date(todayStr()+'T12:00:00');
+  return Math.max(0,Math.round((b-a)/86400000));
+}
+function areaStrip(){
+  if(S.user.role!=='owner')return '';
+  var list=(S.areas||[]).filter(function(a){return String(a.Kind).toLowerCase()!=='done';});
+  if(!list.length)return '';
+  var h=sl('Areas',list.length)+'<div class="areas">';
+  list.forEach(function(a,i){
+    var d=areaDays(a.LastMoved),push=String(a.Kind).toLowerCase()==='push',late=push&&d!==null&&d>=5;
+    var dtxt=d===null?'–':(d===0?'today':d+'d');
+    if(S.areaEdit===a.Area){
+      h+='<div class="arow aedit"><div class="aname">'+esc(a.Area)+'</div>'+
+        '<textarea id="area-next" class="ainput" rows="3" placeholder="Next step">'+esc(S.areaDraft!=null?S.areaDraft:(a.NextStep||''))+'</textarea>'+
+        (S.areaErr?'<div class="phmsg err">'+esc(S.areaErr)+'</div>':'')+
+        '<div class="facts" style="margin-top:8px"><button class="bprim" onclick="areaSave('+i+')">Save</button>'+
+        '<button class="bcan" onclick="S.areaEdit=null;S.areaErr=null;S.areaDraft=null;render()">Cancel</button></div></div>';
+    }else{
+      h+='<button class="arow" onclick="areaOpen('+i+')">'+
+        '<div class="atop"><span class="aname">'+esc(a.Area)+'</span><span class="adays'+(late?' late':'')+'">'+dtxt+'</span></div>'+
+        '<div class="anext'+(a.NextStep?'':' empty')+'">'+esc(a.NextStep||'No next step')+'</div></button>';
+    }
+  });
+  return h+'</div>';
+}
+function areaList(){return(S.areas||[]).filter(function(a){return String(a.Kind).toLowerCase()!=='done';});}
+function areaOpen(i){
+  var a=areaList()[i];if(!a)return;
+  S.areaEdit=a.Area;S.areaErr=null;S.areaDraft=null;render();
+  setTimeout(function(){var t=document.getElementById('area-next');if(t)t.focus();},0);
+}
+function areaSave(i){
+  var list=(S.areas||[]).filter(function(a){return String(a.Kind).toLowerCase()!=='done';});
+  var a=list[i];if(!a)return;
+  var box=document.getElementById('area-next'),val=box?box.value.trim():'';
+  var old={n:a.NextStep,m:a.LastMoved};
+  a.NextStep=val;a.LastMoved=todayStr();S.areaEdit=null;S.areaErr=null;S.areaDraft=null;render();
+  apiCall({action:'updateArea',area:a.Area,nextStep:val}).then(function(d){
+    if(d&&d.error)throw new Error(d.error);
+    if(d&&d.lastMoved){a.LastMoved=d.lastMoved;render();}
+  }).catch(function(e){
+    a.NextStep=old.n;a.LastMoved=old.m;S.areaEdit=a.Area;S.areaDraft=val;S.areaErr='Did not save: '+e.message;render();
+  });
+}
+
 function rMac(){
   var h='<div class="pad">';
+  h+=areaStrip();
   var wm=wakeMins();
   if(wm===null){
     h+='<div class="wakebox"><div class="waketitle">Ready when you are</div>'+
@@ -944,7 +1007,7 @@ function hzRefresh(){
   fetch(apiUrl()).then(function(r){return r.json();}).then(function(d){
     if(d.error)return;
     S.projects=d.projects||S.projects;S.tasks=d.tasks||S.tasks;S.shopping=d.shopping||S.shopping;
-    S.schedule=d.schedule||S.schedule;S.voiceInbox=d.voiceInbox||[];S.calendar=d.calendar||[];
+    S.schedule=d.schedule||S.schedule;S.voiceInbox=d.voiceInbox||[];S.calendar=d.calendar||[];S.areas=d.areas||S.areas;
     render();
   }).catch(function(){});
 }
