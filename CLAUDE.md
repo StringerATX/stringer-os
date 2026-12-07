@@ -651,6 +651,21 @@ which is safe to re-run.
 - Frontend: Photos section on task detail and project detail (Take photo / From phone),
   shrink to 1600px JPEG 0.8, 320px thumb in PHOTOS.Thumb (<=45k chars), video <=30MB.
 
+**AREAS STRIP - LIVE (backend Version 47 + frontend, 2026-12-06 7:51 PM).** Version 46 is the rollback.
+- New sheet tab `AREAS` (Area, Kind, Chat, Next step, Who, Last moved, Notes). Kind is
+  push / rhythm / done. `readAreas_` skips blank Area and Kind=done; columns by header.
+- `areas` in `getAppData_` is **owner only** (crew get `[]`, it names personal areas),
+  wrapped in try/catch so a bad AREAS tab cannot stop the app loading.
+- `updateArea(area, nextStep)` is owner-gated, finds the row by Area name, writes Next
+  step and stamps Last moved = today as plain text. Logged to CHANGES.
+- Frontend: `areaStrip()` at the top of the MAC tab. Row = name, days since Last moved
+  ('today' / 'Nd' / '-'), next step. Day count goes red at 5+ only for Kind=push. Tap
+  opens an edit box; save is optimistic, reverts and keeps the typed draft on failure.
+- Verified live: owner gets 6 areas, Mitchell gets `areas: []`, no Budget, no calendar;
+  Mitchell `updateArea` -> `owner only`; owner probe -> `not found`; owner rewrite of
+  "Stringer + the app" with its same text moved Last moved 12-04 -> 12-06. 15 stub + 15
+  Chromium checks.
+
 **CALENDAR + HAZEL TAB - LIVE (backend Version 44 + frontend, 2026-12-04 7:15 PM).** Version 43 is the rollback.
 - Verified live: owner payload carries 22 calendar events from Myer's Creek, MAC -
   Personal, Stringer, Finances; Mitchell gets `calendar: []`, no Budget, 12 tasks. Photos

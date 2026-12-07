@@ -66,6 +66,7 @@ function handleAction_(action, p, user) {
   if (action === 'toggleShoppingStatus') return toggleShoppingStatus(p.id);
   if (action === 'updateShoppingItem')   return updateShoppingItem(p.id, { material: p.material, project: p.project, trade: p.trade, qty: p.qty, unitCost: p.unitCost, vendor: p.vendor, notes: p.notes });
   if (action === 'deleteProject')        return deleteProject(p.id, p.reason || '', user);
+  if (action === 'updateArea')           return updateArea_(p.area, p.nextStep, user);
   if (action === 'updateProject')        return updateProject(p.id, { name: p.name, status: p.status, client: p.client, location: p.location, color: p.color, budget: p.budget, actual: p.actual, permitNum: p.permitNum, jurisdiction: p.jurisdiction, inspectionsReq: p.inspectionsReq, percentComplete: p.percentComplete }, user);
   if (action === 'updateTaskNotes')      return updateTaskNotes(p.id, p.notes);
   if (action === 'updateTaskDescription') return updateTaskDescription(p.id, p.description);
@@ -92,6 +93,55 @@ function handleAction_(action, p, user) {
   return {error: 'Unknown action: ' + action};
 }
 
+// ─── AREAS (2026-12-06) ──────────────────────────────────────
+// The AREAS tab is Mac's map of what he has going: Area, Kind, Chat, Next step,
+// Who, Last moved, Notes. Kind is push / rhythm / done. The MAC tab shows every
+// row that is not done, owner only. Columns are found by header so a moved or
+// inserted column cannot read or write the wrong cell.
+function areaCols_(head) {
+  var c = {};
+  head.forEach(function(h, i) { c[String(h).trim().toLowerCase()] = i; });
+  return {area: c['area'], kind: c['kind'], chat: c['chat'], next: c['next step'], who: c['who'], moved: c['last moved'], notes: c['notes']};
+}
+function readAreas_(ss) {
+  var sh = ss.getSheetByName('AREAS');
+  if (!sh) return [];
+  var v = sh.getDataRange().getValues();
+  if (v.length < 2) return [];
+  var c = areaCols_(v[0]);
+  if (c.area === undefined) return [];
+  var g = function(row, i) { return i === undefined ? '' : plainCell_(row[i]); };
+  var out = [];
+  for (var r = 1; r < v.length; r++) {
+    var name = g(v[r], c.area);
+    if (!name) continue;
+    var kind = g(v[r], c.kind).toLowerCase();
+    if (kind === 'done') continue;
+    out.push({Area: name, Kind: kind, Chat: g(v[r], c.chat), NextStep: g(v[r], c.next), Who: g(v[r], c.who),
+              LastMoved: g(v[r], c.moved), Notes: g(v[r], c.notes)});
+  }
+  return out;
+}
+// Owner only. Sets Next step and stamps Last moved with today, as plain text.
+function updateArea_(area, nextStep, user) {
+  if (!user || user.role !== 'owner') return {error: 'owner only'};
+  if (!area) return {error: 'area required'};
+  var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  var sh = ss.getSheetByName('AREAS');
+  if (!sh) return {error: 'no AREAS tab'};
+  var v = sh.getDataRange().getValues();
+  var c = areaCols_(v[0]);
+  if (c.area === undefined || c.next === undefined || c.moved === undefined) return {error: 'AREAS header missing Area, Next step or Last moved'};
+  for (var r = 1; r < v.length; r++) {
+    if (String(v[r][c.area]).trim() !== String(area).trim()) continue;
+    var day = today_();
+    sh.getRange(r + 1, c.next + 1).setValue(String(nextStep || ''));
+    sh.getRange(r + 1, c.moved + 1).setNumberFormat('@').setValue(day);
+    return {success: true, lastMoved: day};
+  }
+  return {error: 'not found'};
+}
+
 // ─── CHANGE LOG (2026-12-04) ─────────────────────────────────
 // Every write anyone makes in the app, with who made it. The Hazel chat's full
 // sweep reads this so the crew's taps (DONE, new tasks, materials, schedule edits)
@@ -99,7 +149,7 @@ function handleAction_(action, p, user) {
 // failure to log can never fail the write itself (callers wrap this in try).
 var LOG_SKIP = {getPhotos: 1, getPhoto: 1};
 var LOG_KEYS = ['id', 'project', 'projectId', 'taskId', 'status', 'priority', 'assignedTo', 'description',
-                'material', 'qty', 'vendor', 'date', 'person', 'on', 'notes', 'reason', 'raw', 'name', 'mime'];
+                'material', 'qty', 'vendor', 'date', 'person', 'on', 'notes', 'reason', 'raw', 'name', 'mime', 'area', 'nextStep'];
 function logChange_(user, action, p, result) {
   if (!action || LOG_SKIP[action]) return;
   p = p || {};
@@ -649,7 +699,11 @@ function getAppData_(user) {
   // stop the app from loading.
   var calendar = [];
   if (user.role === 'owner') { try { calendar = calendarEvents_(CAL_DAYS); } catch (e) { calendar = [{error: String(e.message)}]; } }
-  return { user: user, projects: projects, tasks: tasks, shopping: shopping, schedule: schedule, personal: personal, ideas: ideas, people: people, voiceInbox: voiceInbox, tasksArchive: tasksArchive, trades: TRADES, calendar: calendar };
+  // Mac's AREAS strip, owner only. Left out of the crew payload entirely (it names
+  // personal areas), and wrapped so a bad AREAS tab can never stop the app loading.
+  var areas = [];
+  if (user.role === 'owner') { try { areas = readAreas_(ss); } catch (e) { areas = []; } }
+  return { user: user, projects: projects, tasks: tasks, shopping: shopping, schedule: schedule, personal: personal, ideas: ideas, people: people, voiceInbox: voiceInbox, tasksArchive: tasksArchive, trades: TRADES, calendar: calendar, areas: areas };
 }
 
 // Normalize schedule row: Sheets may auto-convert dates/times to Date objects
