@@ -673,7 +673,9 @@ SyntaxError) clears itself and shows the box again. A network failure does NOT c
 date on top, red Start my day (opens `?go=day`), the to-do list (tasks starred today OR
 assigned to Mac, open only, max 30) with a Done on every row, then up to 8 active project
 rows opening `?p=<id>`. Large adds a now/hi/med/low tally. Reads TASKS!A1:G, TASKS!N1:N and
-PROJECTS!A1:C only (no Budget/Actual). Still does not stamp CompletedAt.
+PROJECTS!A1:C only (no Budget/Actual). Done now writes G:M in one call (DONE + CompletedAt as
+yyyy-mm-dd, nulls skip H-L) when M1 is "CompletedAt"; a done row shows Undo, which puts the
+old status back and clears CompletedAt.
 
 **RED ACCENT + DEEP LINKS (2026-12-18).** Accent changed from amber `#f0a03f` to the
 website/logo red `#ff3600` everywhere except `PC.MEDIUM` (priority colors stay as they
