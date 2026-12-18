@@ -341,7 +341,19 @@ function getToken() {
   // The token is remembered on this device once a full link is opened, so the
   // Home screen widget can open the bare app URL with no token in it.
   var params = new URLSearchParams(window.location.search), t = params.get('t') || '';
-  try { if (t) localStorage.setItem('sos_t', t); else t = localStorage.getItem('sos_t') || ''; } catch (e) {}
+  if (t) keepToken(t); else t = savedToken();
+  return t;
+}
+// The token is kept in two places, localStorage and a long-lived cookie, so a browser that
+// drops one still has the other. It is only ever cleared by pasting a new link.
+function keepToken(t) {
+  try { localStorage.setItem('sos_t', t); } catch (e) {}
+  try { document.cookie = 'sos_t=' + encodeURIComponent(t) + ';max-age=315360000;path=/;SameSite=Lax;Secure'; } catch (e) {}
+}
+function savedToken() {
+  var t = '';
+  try { t = localStorage.getItem('sos_t') || ''; } catch (e) {}
+  if (!t) { var m = document.cookie.match(/(?:^|;\s*)sos_t=([^;]+)/); if (m) { t = decodeURIComponent(m[1]); try { localStorage.setItem('sos_t', t); } catch (e) {} } }
   return t;
 }
 
@@ -464,7 +476,6 @@ TOKEN = getToken();
 // No token on this device (or a dead one): ask for the personal link once. Pasting it
 // saves the token here, so the Home screen widget's bare links work in this browser.
 function askLink(msg) {
-  try { localStorage.removeItem('sos_t'); } catch (e) {}
   var b = 'padding:14px 16px;font-size:17px;border-radius:10px;border:0;font-weight:600;';
   document.getElementById('lmsg').innerHTML = esc(msg) +
     '<div style="margin-top:18px;display:flex;flex-direction:column;gap:10px;align-items:center">' +
@@ -484,11 +495,23 @@ function saveLink() {
   var v = (document.getElementById('lnk').value || '').trim(), m = v.match(/[?&]t=([^&#\s]+)/);
   var t = m ? decodeURIComponent(m[1]) : v;
   if (!t || /\s|^https?:/i.test(t)) { document.getElementById('lerr').textContent = 'That is not the Stringer OS link. Copy the one with ?t= in it.'; return; }
-  try { localStorage.setItem('sos_t', t); } catch (e) {}
+  keepToken(t);
   // Keep where the widget was sending you (?go=day, ?p=, ?task=), minus any old token.
   var q = new URLSearchParams(location.search); q.delete('t');
   var rest = q.toString();
   location.href = location.pathname + (rest ? '?' + rest : '');
+}
+// A failed load (Google hiccup, or a link that really is dead) keeps the saved token. It retries
+// once on its own, then offers Try again and only then a way to paste a different link.
+function loadFail(err) {
+  var n = 0; try { n = +sessionStorage.getItem('sos_retry') || 0; } catch (e) {}
+  if (n < 1) { try { sessionStorage.setItem('sos_retry', String(n + 1)); } catch (e) {} setTimeout(function(){ location.reload(); }, 1500); document.getElementById('lmsg').textContent = 'Loading...'; return; }
+  try { sessionStorage.removeItem('sos_retry'); } catch (e) {}
+  var b = 'padding:14px 16px;font-size:17px;border-radius:10px;border:0;font-weight:600;width:260px;';
+  document.getElementById('lmsg').innerHTML = 'Could not load Stringer OS.' +
+    '<div style="margin-top:18px;display:flex;flex-direction:column;gap:10px;align-items:center">' +
+    '<button onclick="location.reload()" style="' + b + 'background:#ff3600;color:#111110">Try again</button>' +
+    '<button onclick="askLink(\'Paste a different link.\')" style="' + b + 'background:#2b2824;color:#f2eee4">Use a different link</button></div>';
 }
 if (!TOKEN) {
   askLink('This phone needs your link once.');
@@ -496,6 +519,7 @@ if (!TOKEN) {
   fetch(apiUrl())
     .then(function(r){ return r.json(); })
     .then(function(d){
+      try { sessionStorage.removeItem('sos_retry'); } catch (e) {}
       if (d.error) { document.getElementById('lmsg').textContent = 'Error: ' + d.error; return; }
       S.user=d.user; S.projects=d.projects||[]; S.tasks=(d.tasks||[]).map(fixTask);
       S.shopping=d.shopping||[]; S.personal=d.personal||[]; S.ideas=d.ideas||[];
@@ -517,7 +541,7 @@ if (!TOKEN) {
       if(q.get('go')||q.get('p')||q.get('task')){try{history.replaceState(null,'',location.pathname+(q.get('t')?'?t='+encodeURIComponent(q.get('t')):''));}catch(e){}}
       render();
     })
-    .catch(function(err){ if (err instanceof SyntaxError && !new URLSearchParams(location.search).get('t')) askLink('That saved link no longer works.'); else document.getElementById('lmsg').textContent='Error: '+err.message; });
+    .catch(function(err){ loadFail(err); });
 }
 
 // ─── API CALLS ────────────────────────────────────────────────
