@@ -453,17 +453,30 @@ TOKEN = getToken();
 // saves the token here, so the Home screen widget's bare links work in this browser.
 function askLink(msg) {
   try { localStorage.removeItem('sos_t'); } catch (e) {}
+  var b = 'padding:14px 16px;font-size:17px;border-radius:10px;border:0;font-weight:600;';
   document.getElementById('lmsg').innerHTML = esc(msg) +
-    '<div style="margin-top:16px;display:flex;gap:8px;justify-content:center">' +
-    '<input id="lnk" placeholder="Paste your Stringer OS link" style="width:230px;padding:10px;font-size:16px;border-radius:8px;border:1px solid #6a6356;background:#1a1a18;color:#f2eee4">' +
-    '<button onclick="saveLink()" style="padding:10px 16px;font-size:16px;border-radius:8px;border:0;background:#ff3600;color:#111110;font-weight:600">Open</button></div>';
+    '<div style="margin-top:18px;display:flex;flex-direction:column;gap:10px;align-items:center">' +
+    '<div style="font-size:15px;color:#c3bcab">Copy your Stringer OS link, then tap Paste and open.</div>' +
+    '<button onclick="pasteLink()" style="' + b + 'width:260px;background:#ff3600;color:#111110">Paste and open</button>' +
+    '<input id="lnk" placeholder="or paste it here" style="width:260px;padding:12px;font-size:16px;border-radius:10px;border:1px solid #6a6356;background:#1a1a18;color:#f2eee4">' +
+    '<button onclick="saveLink()" style="' + b + 'width:260px;background:#2b2824;color:#f2eee4">Open</button>' +
+    '<div id="lerr" style="font-size:15px;color:#ff7a4d"></div></div>';
+}
+// Reads the copied link straight off the clipboard, so no long-press in a tiny box.
+function pasteLink() {
+  if (!navigator.clipboard || !navigator.clipboard.readText) { document.getElementById('lerr').textContent = 'Paste it in the box instead.'; return; }
+  navigator.clipboard.readText().then(function (v) { document.getElementById('lnk').value = v || ''; saveLink(); })
+    .catch(function () { document.getElementById('lerr').textContent = 'Paste it in the box instead.'; });
 }
 function saveLink() {
   var v = (document.getElementById('lnk').value || '').trim(), m = v.match(/[?&]t=([^&#\s]+)/);
   var t = m ? decodeURIComponent(m[1]) : v;
-  if (!t) return;
+  if (!t || /\s|^https?:/i.test(t)) { document.getElementById('lerr').textContent = 'That is not the Stringer OS link. Copy the one with ?t= in it.'; return; }
   try { localStorage.setItem('sos_t', t); } catch (e) {}
-  location.href = location.pathname;
+  // Keep where the widget was sending you (?go=day, ?p=, ?task=), minus any old token.
+  var q = new URLSearchParams(location.search); q.delete('t');
+  var rest = q.toString();
+  location.href = location.pathname + (rest ? '?' + rest : '');
 }
 if (!TOKEN) {
   askLink('This phone needs your link once.');
