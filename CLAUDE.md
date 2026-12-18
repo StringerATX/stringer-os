@@ -669,6 +669,12 @@ seen the full link, so Mac got "No access token". The no-token screen now shows 
 browser and reloads. A saved token that the API rejects (HTML instead of JSON, a
 SyntaxError) clears itself and shows the box again. A network failure does NOT clear it.
 
+**WIDGET V2 (2026-12-18).** Same artifact, redesigned as a full home screen: clock and
+date on top, red Start my day (opens `?go=day`), the to-do list (tasks starred today OR
+assigned to Mac, open only, max 30) with a Done on every row, then up to 8 active project
+rows opening `?p=<id>`. Large adds a now/hi/med/low tally. Reads TASKS!A1:G, TASKS!N1:N and
+PROJECTS!A1:C only (no Budget/Actual). Still does not stamp CompletedAt.
+
 **RED ACCENT + DEEP LINKS (2026-12-18).** Accent changed from amber `#f0a03f` to the
 website/logo red `#ff3600` everywhere except `PC.MEDIUM` (priority colors stay as they
 were). New URL params, read once after load and then stripped from the address bar:
