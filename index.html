@@ -338,8 +338,11 @@ var API = 'https://script.google.com/macros/s/AKfycbyT8H0cR4gzOOgRsqMULSkHTaClDW
 var TOKEN = '';
 
 function getToken() {
-  var params = new URLSearchParams(window.location.search);
-  return params.get('t') || '';
+  // The token is remembered on this device once a full link is opened, so the
+  // Home screen widget can open the bare app URL with no token in it.
+  var params = new URLSearchParams(window.location.search), t = params.get('t') || '';
+  try { if (t) localStorage.setItem('sos_t', t); else t = localStorage.getItem('sos_t') || ''; } catch (e) {}
+  return t;
 }
 
 function apiUrl(extra) {
