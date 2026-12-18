@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ff3600">
+<link rel="icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stringer OS">
 <title>Stringer OS</title>
@@ -513,6 +516,7 @@ function loadFail(err) {
     '<button onclick="location.reload()" style="' + b + 'background:#ff3600;color:#111110">Try again</button>' +
     '<button onclick="askLink(\'Paste a different link.\')" style="' + b + 'background:#2b2824;color:#f2eee4">Use a different link</button></div>';
 }
+try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js'); } catch (e) {}
 if (!TOKEN) {
   askLink('This phone needs your link once.');
 } else {
