@@ -449,8 +449,24 @@ function assigneeOptions(sel){var names=assigneeNames();if(sel&&names.indexOf(se
 
 // ─── INIT ─────────────────────────────────────────────────────
 TOKEN = getToken();
+// No token on this device (or a dead one): ask for the personal link once. Pasting it
+// saves the token here, so the Home screen widget's bare links work in this browser.
+function askLink(msg) {
+  try { localStorage.removeItem('sos_t'); } catch (e) {}
+  document.getElementById('lmsg').innerHTML = esc(msg) +
+    '<div style="margin-top:16px;display:flex;gap:8px;justify-content:center">' +
+    '<input id="lnk" placeholder="Paste your Stringer OS link" style="width:230px;padding:10px;font-size:16px;border-radius:8px;border:1px solid #6a6356;background:#1a1a18;color:#f2eee4">' +
+    '<button onclick="saveLink()" style="padding:10px 16px;font-size:16px;border-radius:8px;border:0;background:#f0a03f;color:#111110;font-weight:600">Open</button></div>';
+}
+function saveLink() {
+  var v = (document.getElementById('lnk').value || '').trim(), m = v.match(/[?&]t=([^&#\s]+)/);
+  var t = m ? decodeURIComponent(m[1]) : v;
+  if (!t) return;
+  try { localStorage.setItem('sos_t', t); } catch (e) {}
+  location.href = location.pathname;
+}
 if (!TOKEN) {
-  document.getElementById('lmsg').textContent = 'No access token. Use your personal link.';
+  askLink('This phone needs your link once.');
 } else {
   fetch(apiUrl())
     .then(function(r){ return r.json(); })
@@ -469,7 +485,7 @@ if (!TOKEN) {
       else{document.getElementById('bnav').style.display='flex';document.getElementById('capfab').style.display='flex';}
       render();
     })
-    .catch(function(err){ document.getElementById('lmsg').textContent='Error: '+err.message; });
+    .catch(function(err){ if (err instanceof SyntaxError && !new URLSearchParams(location.search).get('t')) askLink('That saved link no longer works.'); else document.getElementById('lmsg').textContent='Error: '+err.message; });
 }
 
 // ─── API CALLS ────────────────────────────────────────────────

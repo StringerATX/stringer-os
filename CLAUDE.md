@@ -663,6 +663,11 @@ If TASKS columns ID/Description/Status or N1 "Today" move, the widget stops with
 "TASKS columns moved". Rows open the bare app URL; `getToken()` in index.html now
 remembers the token in `localStorage` `sos_t` the first time a full `?t=` link is opened
 on a device, so the bare URL works after that.
+**2026-12-17 follow-up:** the widget opens the phone's default browser, which had never
+seen the full link, so Mac got "No access token". The no-token screen now shows a
+"Paste your Stringer OS link" box (`askLink`/`saveLink`) that saves the token in that
+browser and reloads. A saved token that the API rejects (HTML instead of JSON, a
+SyntaxError) clears itself and shows the box again. A network failure does NOT clear it.
 
 **OWNER TOKEN ROTATED + TRACY REMOVED - LIVE (Version 48, 2026-12-06 8:21 PM).** Mac
 is ending the Tracy/BizStreamlined arrangement. Her token AND her email entry in
