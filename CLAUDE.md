@@ -684,6 +684,13 @@ Cause: any HTML reply from Apps Script (a hiccup, rate limit) was read as a dead
 retries once then shows Try again / Use a different link (`loadFail`). If it still asks every
 time, the widget is opening a browser that keeps no storage at all; find out which one.
 
+**TASK TEXT FORMAT + CLEANUP (2026-12-18 2 AM).** Descriptions can hold line breaks: first line
+is the headline, then `- ` bullet lines. Lists (`dHead`) show only the first line; the task
+page renders the whole text with `pre-line` and turns `- ` into bullets. Write new long tasks
+this way (Hazel too). Cleanup pass the same night: 5 past rows DONE, 19 duplicates or
+replaced rows CANCELLED with a "12-18 cleanup:" note naming the row that replaced them,
+12 long rows rewritten as bullets. Nothing deleted.
+
 **INSTALLABLE APP (2026-12-18 1:50 AM).** The token fix above did not stop the paste screen,
 so the browser the widget opens keeps no storage at all. The app now has
 `manifest.webmanifest` (start_url `./?go=day`, red theme), `icon-192/512.png` and a

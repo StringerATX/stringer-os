@@ -74,7 +74,7 @@ button{font-family:inherit;cursor:pointer;}input,select,textarea{font-family:inh
 .tnote{font-size:14px;color:#8a8578;margin-top:3px;line-height:1.4;font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .tchev{color:#9a9384;font-size:22px;line-height:1;align-self:center;flex-shrink:0;}
 .td-top{display:flex;gap:10px;align-items:flex-start;}
-.td-desc{font-size:20px;line-height:1.35;color:#f2eee4;font-weight:500;}
+.td-desc{font-size:20px;line-height:1.35;color:#f2eee4;font-weight:500;white-space:pre-line;}
 .td-desc.done{color:#c3bcab;text-decoration:line-through;}
 .td-meta{display:flex;gap:28px;margin-top:16px;}
 .td-mlabel{font-size:13px;letter-spacing:.12em;color:#c3bcab;text-transform:uppercase;}
@@ -458,6 +458,8 @@ function fixTask(t){
   var st=String(t.Status||'').trim().toUpperCase(); t.Status=ST_FIX[st]||'NEW';
   return t;
 }
+// Lists show only a task's first line. The task page shows the whole thing, bullets and all.
+function dHead(d){var l=String(d||'').split('\n');for(var i=0;i<l.length;i++){var x=l[i].trim();if(x)return x;}return '';}
 function isClosed(t){return t.Status==='DONE'||t.Status==='CANCELLED';}
 var PRIOS=['HIGH','MEDIUM','LOW'];
 
@@ -1227,7 +1229,7 @@ function rProjectDetail(){
 
 function tiDetail(t){
   var np=notePreview(t.Notes);
-  return'<div class="titem"><div class="trow" onclick="openTask(\''+t.ID+'\')"><div class="pdot" style="background:'+(PC[t.Priority]||'#c3bcab')+'"></div><div class="tbody"><div class="ttrade">'+esc(String(t.Trade||''))+'</div><div class="tdesc'+(t.Status==='DONE'?' done':'')+'">'+esc(String(t.Description||''))+'</div>'+(t.ActionItem?'<div class="taction">→ '+esc(String(t.ActionItem))+'</div>':'')+(np?'<div class="tnote">'+esc(np)+'</div>':'')+'<div class="tmeta"><span>'+esc(String(t.AssignedTo||''))+'</span></div></div><span class="sbadge" style="background:'+(SC[t.Status]||'#3d3831')+';color:'+onColor(SC[t.Status]||'#3d3831')+'">'+esc(String(t.Status||''))+'</span><span class="tchev">›</span></div></div>';
+  return'<div class="titem"><div class="trow" onclick="openTask(\''+t.ID+'\')"><div class="pdot" style="background:'+(PC[t.Priority]||'#c3bcab')+'"></div><div class="tbody"><div class="ttrade">'+esc(String(t.Trade||''))+'</div><div class="tdesc'+(t.Status==='DONE'?' done':'')+'">'+esc(dHead(t.Description))+'</div>'+(t.ActionItem?'<div class="taction">→ '+esc(String(t.ActionItem))+'</div>':'')+(np?'<div class="tnote">'+esc(np)+'</div>':'')+'<div class="tmeta"><span>'+esc(String(t.AssignedTo||''))+'</span></div></div><span class="sbadge" style="background:'+(SC[t.Status]||'#3d3831')+';color:'+onColor(SC[t.Status]||'#3d3831')+'">'+esc(String(t.Status||''))+'</span><span class="tchev">›</span></div></div>';
 }
 
 function notePreview(n){var s=String(n||'').trim().replace(/\s+/g,' ');if(!s)return'';return s.length>55?s.slice(0,55)+'…':s;}
@@ -1390,7 +1392,7 @@ function rTaskDetail(){
   if(S.tdEditDesc){
     h+='<textarea id="td-desc-'+t.ID+'" class="td-descedit" autofocus>'+esc(String(t.Description||''))+'</textarea><div class="facts" style="margin-top:8px"><button class="bprim" onclick="saveTaskDesc(\''+t.ID+'\')">Save</button><button class="bcan" onclick="S.tdEditDesc=false;render()">Cancel</button></div>';
   }else{
-    h+='<div class="td-desc'+(t.Status==='DONE'?' done':'')+'">'+esc(String(t.Description||''))+'</div><button class="td-editlink" onclick="S.tdEditDesc=true;render()">Edit</button>';
+    h+='<div class="td-desc'+(t.Status==='DONE'?' done':'')+'">'+esc(String(t.Description||'')).replace(/^- /gm,'\u2022 ')+'</div><button class="td-editlink" onclick="S.tdEditDesc=true;render()">Edit</button>';
   }
   h+='</div></div>';
   if(t.ActionItem)h+='<div class="taction" style="margin-top:10px">→ '+esc(String(t.ActionItem))+'</div>';
@@ -1595,7 +1597,7 @@ function rCrewDay(who,picker){
 function crewItem(t){
   var pr=S.projects.find(function(p){return String(p.ID)===String(t.Project);});
   var on=t.Status==='DONE';
-  return'<div class="citem"><button class="cchk'+(on?' on':'')+'" aria-label="'+(on?'Mark not done':'Mark done')+'" onclick="crewTick(\''+t.ID+'\')">'+(on?'✓':'')+'</button><div class="cbody" onclick="openTask(\''+t.ID+'\')"><div class="cdesc'+(on?' done':'')+'">'+esc(String(t.Description||''))+'</div><div class="cmeta">'+(pr?esc(String(pr.Name)):'')+(t.AssignedTo==='Crew'?' · crew':'')+(t.Priority==='HIGH'?' · <span style="color:#e0553f">HIGH</span>':'')+'</div></div></div>';
+  return'<div class="citem"><button class="cchk'+(on?' on':'')+'" aria-label="'+(on?'Mark not done':'Mark done')+'" onclick="crewTick(\''+t.ID+'\')">'+(on?'✓':'')+'</button><div class="cbody" onclick="openTask(\''+t.ID+'\')"><div class="cdesc'+(on?' done':'')+'">'+esc(dHead(t.Description))+'</div><div class="cmeta">'+(pr?esc(String(pr.Name)):'')+(t.AssignedTo==='Crew'?' · crew':'')+(t.Priority==='HIGH'?' · <span style="color:#e0553f">HIGH</span>':'')+'</div></div></div>';
 }
 function crewTick(id){
   var t=S.tasks.find(function(x){return String(x.ID)===String(id);});
@@ -1634,7 +1636,7 @@ function starBtn(t){
 // so the two layouts can never drift apart.
 function ti(t,sp){return S.layout==='list'?tiList(t):tiSimple(t,sp);}
 function tiList(t){
-  return'<div class="lrow">'+starBtn(t)+'<span class="ldot" style="background:'+(PC[t.Priority]||'#c3bcab')+'"></span><span class="ldesc'+(t.Status==='DONE'?' done':'')+'" onclick="openTask(\''+String(t.ID).replace(/'/g,"\\'")+'\')">'+esc(String(t.Description||''))+'</span><span class="lwho">'+esc(String(t.AssignedTo||''))+'</span></div>';
+  return'<div class="lrow">'+starBtn(t)+'<span class="ldot" style="background:'+(PC[t.Priority]||'#c3bcab')+'"></span><span class="ldesc'+(t.Status==='DONE'?' done':'')+'" onclick="openTask(\''+String(t.ID).replace(/'/g,"\\'")+'\')">'+esc(dHead(t.Description))+'</span><span class="lwho">'+esc(String(t.AssignedTo||''))+'</span></div>';
 }
 function togG(k){S.openGroup[k]=!S.openGroup[k];render();}
 // One dense row shape, reused by every list. Everything that renders a row goes
@@ -1667,7 +1669,7 @@ function layBar(){
 function tiSimple(t,sp){
   var pr=S.projects.find(function(p){return String(p.ID)===String(t.Project);});
   var np=notePreview(t.Notes);
-  return'<div class="titem"><div class="trow" onclick="openTask(\''+String(t.ID).replace(/'/g,"\\'")+'\')">'+starBtn(t)+'<div class="pdot" style="background:'+(PC[t.Priority]||'#c3bcab')+'"></div><div class="tbody">'+(sp&&pr?'<div style="font-size:13px;color:'+esc(String(pr.Color||'#c3bcab'))+';letter-spacing:.12em;text-transform:uppercase;margin-bottom:2px">'+esc(String(pr.Name))+'</div>':'')+'<div class="tdesc'+(t.Status==='DONE'?' done':'')+'">'+esc(String(t.Description||''))+'</div>'+(np?'<div class="tnote">'+esc(np)+'</div>':'')+'<div class="tmeta"><span>→ '+esc(String(t.AssignedTo||''))+'</span><span style="color:#9a9384">'+esc(String(t.Trade||''))+'</span></div></div><span class="sbadge" style="background:'+(SC[t.Status]||'#3d3831')+';color:'+onColor(SC[t.Status]||'#3d3831')+'">'+esc(String(t.Status||''))+'</span><span class="tchev">›</span></div></div>';
+  return'<div class="titem"><div class="trow" onclick="openTask(\''+String(t.ID).replace(/'/g,"\\'")+'\')">'+starBtn(t)+'<div class="pdot" style="background:'+(PC[t.Priority]||'#c3bcab')+'"></div><div class="tbody">'+(sp&&pr?'<div style="font-size:13px;color:'+esc(String(pr.Color||'#c3bcab'))+';letter-spacing:.12em;text-transform:uppercase;margin-bottom:2px">'+esc(String(pr.Name))+'</div>':'')+'<div class="tdesc'+(t.Status==='DONE'?' done':'')+'">'+esc(dHead(t.Description))+'</div>'+(np?'<div class="tnote">'+esc(np)+'</div>':'')+'<div class="tmeta"><span>→ '+esc(String(t.AssignedTo||''))+'</span><span style="color:#9a9384">'+esc(String(t.Trade||''))+'</span></div></div><span class="sbadge" style="background:'+(SC[t.Status]||'#3d3831')+';color:'+onColor(SC[t.Status]||'#3d3831')+'">'+esc(String(t.Status||''))+'</span><span class="tchev">›</span></div></div>';
 }
 
 function atfSimple(){
