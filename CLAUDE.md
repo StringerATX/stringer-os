@@ -677,6 +677,13 @@ PROJECTS!A1:C only (no Budget/Actual). Done now writes G:M in one call (DONE + C
 yyyy-mm-dd, nulls skip H-L) when M1 is "CompletedAt"; a done row shows Undo, which puts the
 old status back and clears CompletedAt.
 
+**TOKEN KEEPS (2026-12-18 1:45 AM).** Mac got the paste-link screen on every widget tap.
+Cause: any HTML reply from Apps Script (a hiccup, rate limit) was read as a dead token and
+`askLink` wiped `sos_t`. Now the token lives in localStorage AND a 10-year cookie
+(`keepToken`/`savedToken`), nothing clears it except pasting a new link, and a failed load
+retries once then shows Try again / Use a different link (`loadFail`). If it still asks every
+time, the widget is opening a browser that keeps no storage at all; find out which one.
+
 **WIDGET V3 + APP NORMALIZER (2026-12-18 1:20 AM).** Widget large = clock/date, refresh, +,
 Start my day; "Big one" card (top starred task) with Star/Unstar and Done; then tiles in 2
 columns with Star/Unstar and Done. Small/wide/tall show tiles with Done only. Every write
