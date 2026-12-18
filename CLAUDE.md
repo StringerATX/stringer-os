@@ -651,6 +651,19 @@ which is safe to re-run.
 - Frontend: Photos section on task detail and project detail (Take photo / From phone),
   shrink to 1600px JPEG 0.8, 320px thumb in PHOTOS.Thumb (<=45k chars), video <=30MB.
 
+**ANDROID HOME SCREEN WIDGET "Stringer Today" (2026-12-17).** A Claude Android widget
+artifact (claude.ai/artifact/7pSAc96JLyX74ZqeXdDHTu), not part of this repo. Reads the
+sheet through Mac's Google Sheets connector (TASKS!A1:G, TASKS!N1:N, AREAS!A1:G), no
+app token. Shows today's starred tasks (Today == today's date), the AREAS rows, and "N on
+you" (open starred tasks + AREAS rows where Who is Mac). Strips dollar amounts and
+money-shaped numbers from every text. A tick writes `DONE` to TASKS col G of that row,
+after re-reading col A to confirm the row still holds that task ID. **It does NOT stamp
+CompletedAt** (col M), so `archiveDoneTasks` will report those rows as `skippedNoDate`.
+If TASKS columns ID/Description/Status or N1 "Today" move, the widget stops with
+"TASKS columns moved". Rows open the bare app URL; `getToken()` in index.html now
+remembers the token in `localStorage` `sos_t` the first time a full `?t=` link is opened
+on a device, so the bare URL works after that.
+
 **OWNER TOKEN ROTATED + TRACY REMOVED - LIVE (Version 48, 2026-12-06 8:21 PM).** Mac
 is ending the Tracy/BizStreamlined arrangement. Her token AND her email entry in
 `getSessionUser_` are gone, from the live script and from `Code_final.gs`. Owner token
