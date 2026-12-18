@@ -432,6 +432,18 @@ function fmtAbs(m){
 var CC={health:'#5d9b6e',daily:'#3f7cc4',personal:'#7a4a8c',service:'#e0553f',financial:'#ff3600'};
 var IC=['Film','Essay / TikTok','Art','Infrastructure','Venture','Music','Other'];
 var PO={HIGH:0,MEDIUM:1,LOW:2};
+// Rows written outside the app (Hazel, the sheet by hand) carry "High", "MED", "In progress",
+// "OPEN", "TODO", "Waiting". The app matches exact enums, so those sorted as NaN and showed
+// grey. Normalize once on load. CANCELLED counts as closed, same as DONE, so it stops
+// cluttering the open lists. The Home screen widget reads the sheet the same way.
+var PRI_FIX={HIGH:'HIGH',HI:'HIGH',H:'HIGH',MEDIUM:'MEDIUM',MED:'MEDIUM',M:'MEDIUM',LOW:'LOW',LO:'LOW',L:'LOW'};
+var ST_FIX={'NEW':'NEW','OPEN':'NEW','TODO':'NEW','TO DO':'NEW','IN PROGRESS':'IN PROGRESS','INPROGRESS':'IN PROGRESS','ON HOLD':'ON HOLD','WAITING':'ON HOLD','HOLD':'ON HOLD','DONE':'DONE','CANCELLED':'CANCELLED','CANCELED':'CANCELLED'};
+function fixTask(t){
+  var p=String(t.Priority||'').trim().toUpperCase(); t.Priority=PRI_FIX[p]||'MEDIUM';
+  var st=String(t.Status||'').trim().toUpperCase(); t.Status=ST_FIX[st]||'NEW';
+  return t;
+}
+function isClosed(t){return t.Status==='DONE'||t.Status==='CANCELLED';}
 var PRIOS=['HIGH','MEDIUM','LOW'];
 
 function fmt$(n){if(!n&&n!==0)return'—';return'$'+Number(n).toLocaleString();}
@@ -485,7 +497,7 @@ if (!TOKEN) {
     .then(function(r){ return r.json(); })
     .then(function(d){
       if (d.error) { document.getElementById('lmsg').textContent = 'Error: ' + d.error; return; }
-      S.user=d.user; S.projects=d.projects||[]; S.tasks=d.tasks||[];
+      S.user=d.user; S.projects=d.projects||[]; S.tasks=(d.tasks||[]).map(fixTask);
       S.shopping=d.shopping||[]; S.personal=d.personal||[]; S.ideas=d.ideas||[];
       S.people=d.people||[]; S.voiceInbox=d.voiceInbox||[]; S.trades=d.trades||[];
       S.schedule=d.schedule||[]; S.tasksArchive=d.tasksArchive||[]; S.calendar=d.calendar||[]; S.areas=d.areas||[];
@@ -840,7 +852,7 @@ function rMac(){
       h+='<button class="addbtn" style="margin-top:16px" onclick="S.showSite=!S.showSite;render()">'+(S.showSite?'Hide':'Show')+' on site and as needed ('+site.length+')</button>';
       if(S.showSite)site.forEach(function(i){h+=rhItem(i);});
     }
-    var mine=S.tasks.filter(function(t){return t.Status!=='DONE'&&(t.AssignedTo==='Mac'||!t.AssignedTo);})
+    var mine=S.tasks.filter(function(t){return !isClosed(t)&&(t.AssignedTo==='Mac'||!t.AssignedTo);})
                     .sort(function(a,b){return PO[a.Priority]-PO[b.Priority];});
     h+=sl('Work',mine.length,'margin-top:20px');
     if(!mine.length)h+='<div class="empty">Nothing open</div>';
@@ -1045,7 +1057,7 @@ function hzSend(text,voice){
 function hzRefresh(){
   fetch(apiUrl()).then(function(r){return r.json();}).then(function(d){
     if(d.error)return;
-    S.projects=d.projects||S.projects;S.tasks=d.tasks||S.tasks;S.shopping=d.shopping||S.shopping;
+    S.projects=d.projects||S.projects;S.tasks=d.tasks?d.tasks.map(fixTask):S.tasks;S.shopping=d.shopping||S.shopping;
     S.schedule=d.schedule||S.schedule;S.voiceInbox=d.voiceInbox||[];S.calendar=d.calendar||[];S.areas=d.areas||S.areas;
     render();
   }).catch(function(){});
@@ -1154,7 +1166,7 @@ function rProjectDetail(){
   var projMats=S.shopping.filter(function(s){return String(s.Project)===S.projectPage;});
   var trades=[...new Set(projTasks.map(function(t){return String(t.Trade||'General');}))].sort();
   var filtered=S.tradeFilter==='all'?projTasks:projTasks.filter(function(t){return String(t.Trade)===S.tradeFilter;});
-  var open=filtered.filter(function(t){return t.Status!=='DONE';}).sort(function(a,b){return PO[a.Priority]-PO[b.Priority];});
+  var open=filtered.filter(function(t){return !isClosed(t);}).sort(function(a,b){return PO[a.Priority]-PO[b.Priority];});
   var budget=proj.Budget?Number(proj.Budget):0;
   var actual=proj.Actual?Number(proj.Actual):0;
   var balance=budget-actual;
@@ -1433,7 +1445,7 @@ function rProjectList(){
   if(fin.length)h+='<div class="chips">'+ch((S.showDoneProjects?'Hide':'Show')+' finished ('+fin.length+')',S.showDoneProjects,'S.showDoneProjects=!S.showDoneProjects;render()')+'</div>';
   show.forEach(function(p){
     var pt=S.tasks.filter(function(t){return String(t.Project)===String(p.ID);});
-    var op=pt.filter(function(t){return t.Status!=='DONE';});
+    var op=pt.filter(function(t){return !isClosed(t);});
     var hi=op.filter(function(t){return t.Priority==='HIGH';});
     var st=String(p.Status||'').toUpperCase();
     var sbg=SC[st]||'#9a9384';
@@ -1470,7 +1482,7 @@ function rToday(){
   var own=S.user.role==='owner';var h='';
   if(own){
     h+=layBar();
-    var open=S.tasks.filter(function(t){return t.Status!=='DONE';});
+    var open=S.tasks.filter(function(t){return !isClosed(t);});
     var byPrio=function(a,b){return PO[a.Priority]-PO[b.Priority];};
     var td=open.filter(isToday).sort(byPrio);
     var prog=open.filter(function(t){return !isToday(t)&&t.Status==='IN PROGRESS';}).sort(byPrio);
@@ -1528,7 +1540,7 @@ function nextWorkday(ds){
 function crewTasks(who){
   S.crewTicked=S.crewTicked||{};
   return S.tasks.filter(function(t){
-    return (t.AssignedTo===who||t.AssignedTo==='Crew')&&(t.Status!=='DONE'||S.crewTicked[String(t.ID)]);
+    return (t.AssignedTo===who||t.AssignedTo==='Crew')&&(!isClosed(t)||S.crewTicked[String(t.ID)]);
   }).sort(function(a,b){return PO[a.Priority]-PO[b.Priority];});
 }
 function rCrewDay(who,picker){
