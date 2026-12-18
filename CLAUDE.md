@@ -684,6 +684,13 @@ Cause: any HTML reply from Apps Script (a hiccup, rate limit) was read as a dead
 retries once then shows Try again / Use a different link (`loadFail`). If it still asks every
 time, the widget is opening a browser that keeps no storage at all; find out which one.
 
+**INSTALLABLE APP (2026-12-18 1:50 AM).** The token fix above did not stop the paste screen,
+so the browser the widget opens keeps no storage at all. The app now has
+`manifest.webmanifest` (start_url `./?go=day`, red theme), `icon-192/512.png` and a
+do-nothing `sw.js` (caches nothing). Installed from Chrome it becomes a WebAPK that shares
+Chrome's storage and catches links to its scope, so widget taps land in the installed app
+where the saved token lives. Do not add caching to sw.js: the app must always be current.
+
 **WIDGET V3 + APP NORMALIZER (2026-12-18 1:20 AM).** Widget large = clock/date, refresh, +,
 Start my day; "Big one" card (top starred task) with Star/Unstar and Done; then tiles in 2
 columns with Star/Unstar and Done. Small/wide/tall show tiles with Done only. Every write
