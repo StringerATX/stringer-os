@@ -677,6 +677,18 @@ PROJECTS!A1:C only (no Budget/Actual). Done now writes G:M in one call (DONE + C
 yyyy-mm-dd, nulls skip H-L) when M1 is "CompletedAt"; a done row shows Undo, which puts the
 old status back and clears CompletedAt.
 
+**WIDGET V3 + APP NORMALIZER (2026-12-18 1:20 AM).** Widget large = clock/date, refresh, +,
+Start my day; "Big one" card (top starred task) with Star/Unstar and Done; then tiles in 2
+columns with Star/Unstar and Done. Small/wide/tall show tiles with Done only. Every write
+mirrors the app's cells: Done/Undo = G+M (status + CompletedAt), Star = N (today ISO or blank),
++ Add = a full new TASKS row A:N (id `w...`, Project blank, Trade General, AssignedTo Mac,
+MEDIUM, NEW, Source Widget, CreatedAt today, Today today). Widget writes do NOT reach the
+CHANGES log (that is server-side; the widget only has the Sheets connector).
+App: `fixTask()` normalizes hand-typed Priority/Status on load (High/MED -> HIGH/MEDIUM,
+OPEN/TODO -> NEW, Waiting -> ON HOLD, In progress -> IN PROGRESS), and `isClosed()` treats
+CANCELLED like DONE in every open-list filter. Before this, ~20 rows sorted as NaN and 23
+CANCELLED tasks showed as open.
+
 **RED ACCENT + DEEP LINKS (2026-12-18).** Accent changed from amber `#f0a03f` to the
 website/logo red `#ff3600` everywhere except `PC.MEDIUM` (priority colors stay as they
 were). New URL params, read once after load and then stripped from the address bar:
