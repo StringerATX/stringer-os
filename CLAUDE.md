@@ -669,6 +669,13 @@ seen the full link, so Mac got "No access token". The no-token screen now shows 
 browser and reloads. A saved token that the API rejects (HTML instead of JSON, a
 SyntaxError) clears itself and shows the box again. A network failure does NOT clear it.
 
+**RED ACCENT + DEEP LINKS (2026-12-18).** Accent changed from amber `#f0a03f` to the
+website/logo red `#ff3600` everywhere except `PC.MEDIUM` (priority colors stay as they
+were). New URL params, read once after load and then stripped from the address bar:
+`?go=day` opens the MAC tab and stamps the wake time if today has none (never moves an
+existing wake time), `?p=<project id>` opens that project, `?task=<task id>` opens that
+task. The Home screen widget uses all three.
+
 **OWNER TOKEN ROTATED + TRACY REMOVED - LIVE (Version 48, 2026-12-06 8:21 PM).** Mac
 is ending the Tracy/BizStreamlined arrangement. Her token AND her email entry in
 `getSessionUser_` are gone, from the live script and from `Code_final.gs`. Owner token
