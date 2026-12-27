@@ -239,7 +239,8 @@ button{font-family:inherit;cursor:pointer;}input,select,textarea{font-family:inh
 .cwho .chip{font-size:16px;padding:10px 18px;}
 .cday{font-size:15px;letter-spacing:.14em;color:#ff3600;margin:18px 0 6px;font-weight:600;}
 .csched{background:#1a1a18;border-left:3px solid #3f7cc4;border-radius:4px;padding:10px 12px;margin:6px 0;font-size:17px;color:#f2eee4;line-height:1.4;}
-.csched .ct{font-weight:600;}.csched .cn{font-size:15px;color:#c3bcab;margin-top:2px;}
+.csched .ct{font-weight:600;}.csched .cn{font-size:15px;color:#c3bcab;margin-top:2px;white-space:pre-line;}
+.cdoc{display:inline-block;margin-top:8px;padding:8px 14px;border-radius:999px;background:#ff3600;color:#121110;font-weight:600;font-size:15px;text-decoration:none;}
 .citem{display:flex;align-items:flex-start;gap:14px;border-bottom:1px solid #2b2823;padding:14px 0;}
 .cchk{width:48px;height:48px;border-radius:8px;border:2px solid #9a9384;background:transparent;color:white;font-size:26px;flex-shrink:0;cursor:pointer;line-height:1;}
 .cchk.on{background:#5d9b6e;border-color:#5d9b6e;}
@@ -1578,14 +1579,15 @@ function rCrewDay(who,picker){
   if(picker)h+='<div class="cwho">'+['Christian','Mitchell'].map(function(n){return ch(n,n===who,'S.crewWho=\''+n+'\';render()');}).join('')+'</div>';
   var tasks=crewTasks(who),used={};
   var wk=new Date().getDay();
-  [[td,'TODAY'],[tm,(wk===5||wk===6)?'NEXT WORKDAY':'TOMORROW']].forEach(function(dd,i){
+  var t3=nextWorkday(tm);
+  [[td,'TODAY'],[tm,(wk===5||wk===6)?'NEXT WORKDAY':'TOMORROW'],[t3,'THEN']].forEach(function(dd,i){
     var sched=S.schedule.filter(function(e){return e.Date===dd[0]&&e.Person===who;}).sort(function(a,b){return timeMin(a.StartTime)-timeMin(b.StartTime);});
     var projs=sched.map(function(e){return String(e.Project||'');});
     var list=tasks.filter(function(t){return !used[t.ID]&&projs.indexOf(String(t.Project))>=0;});
     list.forEach(function(t){used[t.ID]=1;});
     h+='<div class="cday"'+(i?' style="margin-top:28px"':'')+'>'+dd[1]+' · '+dayLabel(dd[0])+'</div>';
     if(!sched.length)h+='<div class="empty">Nothing on the schedule</div>';
-    sched.forEach(function(e){h+='<div class="csched"><div class="ct">'+esc(e.StartTime||'')+(e.EndTime?' - '+esc(e.EndTime):'')+(e.StartTime?' · ':'')+esc(e.Location||e.Project||'')+'</div>'+(e.Notes?'<div class="cn">'+esc(e.Notes)+'</div>':'')+'</div>';});
+    sched.forEach(function(e){h+='<div class="csched"><div class="ct">'+esc(e.StartTime||'')+(e.EndTime?' - '+esc(e.EndTime):'')+(e.StartTime?' · ':'')+esc(e.Location||e.Project||'')+'</div>'+(e.Notes?'<div class="cn">'+esc(String(e.Notes).replace(/https?:\/\/\S+/g,'').trim()).replace(/^- /gm,'\u2022 ')+'</div>':'')+(firstUrl(e.Notes)?'<a class="cdoc" href="'+esc(firstUrl(e.Notes))+'" target="_blank" rel="noopener">Open the plan</a>':'')+'</div>';});
     list.forEach(function(t){h+=crewItem(t);});
   });
   var rest=tasks.filter(function(t){return !used[t.ID];});
@@ -1597,7 +1599,7 @@ function rCrewDay(who,picker){
 function crewItem(t){
   var pr=S.projects.find(function(p){return String(p.ID)===String(t.Project);});
   var on=t.Status==='DONE';
-  return'<div class="citem"><button class="cchk'+(on?' on':'')+'" aria-label="'+(on?'Mark not done':'Mark done')+'" onclick="crewTick(\''+t.ID+'\')">'+(on?'✓':'')+'</button><div class="cbody" onclick="openTask(\''+t.ID+'\')"><div class="cdesc'+(on?' done':'')+'">'+esc(dHead(t.Description))+'</div><div class="cmeta">'+(pr?esc(String(pr.Name)):'')+(t.AssignedTo==='Crew'?' · crew':'')+(t.Priority==='HIGH'?' · <span style="color:#e0553f">HIGH</span>':'')+'</div></div></div>';
+  return'<div class="citem"><button class="cchk'+(on?' on':'')+'" aria-label="'+(on?'Mark not done':'Mark done')+'" onclick="crewTick(\''+t.ID+'\')">'+(on?'✓':'')+'</button><div class="cbody" onclick="openTask(\''+t.ID+'\')"><div class="cdesc'+(on?' done':'')+'">'+esc(dHead(t.Description))+'</div><div class="cmeta">'+(pr?esc(String(pr.Name)):'')+(t.AssignedTo==='Crew'?' · crew':'')+(t.Priority==='HIGH'?' · <span style="color:#e0553f">HIGH</span>':'')+'</div>'+(firstUrl(t.Notes)?'<a class="cdoc" href="'+esc(firstUrl(t.Notes))+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open doc</a>':'')+'</div></div>';
 }
 function crewTick(id){
   var t=S.tasks.find(function(x){return String(x.ID)===String(id);});
