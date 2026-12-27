@@ -744,6 +744,12 @@ the live editor, not from it. Tasks still assigned to Tracy stay in TASKS.
   reply. Verified live: Mac gets real answers (task count + Monday calendar), Mitchell
   is refused the budget and sees only his tasks, all three asks logged in ASKS.
   Owner questions take ~15s; crew ~5s (smaller board).
+- **PERSONAL + IDEAS OWNER ONLY - LIVE (Version 49, 2026-12-27 5:19 PM).** `getAppData_`
+  used `role !== 'work'`, so MAC_PERSONAL and MAC_IDEAS went out in the crew payload even
+  though no crew screen shows them. Now owner only. `savePersonalItems` and `saveIdeas`
+  are owner only too: both rewrite their whole tab from what the app sends, so a crew
+  login with empty lists could have wiped them. Edited in place in the live Code.gs, so
+  live == repo `Code_final.gs` apart from tokens and emails.
 - **CHANGES LOG - LIVE (Version 46, 2026-12-04 7:42 PM).** `logChange_` writes every
   app write (doGet actions, photo uploads, and each in-app Hazel tool call as
   "<name> via Hazel") to a `CHANGES` tab: When, By, Action, Detail, Result. Reads

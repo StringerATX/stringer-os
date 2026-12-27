@@ -77,8 +77,8 @@ function handleAction_(action, p, user) {
   if (action === 'deleteScheduleEntry')  return deleteScheduleEntry(p.id, p.reason || '');
   if (action === 'addTask')              return addTask({ project: p.project, trade: p.trade, description: p.description, assignedTo: p.assignedTo, priority: p.priority, actionItem: p.actionItem||'', source: p.source||'App' });
   if (action === 'addShoppingItem')      return addShoppingItem({ project: p.project, trade: p.trade, material: p.material, qty: p.qty, unitCost: p.unitCost, vendor: p.vendor, source: p.source||'App' });
-  if (action === 'savePersonalItems')    return savePersonalItems(JSON.parse(p.items || '[]'));
-  if (action === 'saveIdeas')            return saveIdeas(JSON.parse(p.ideas || '[]'));
+  if (action === 'savePersonalItems')    return user.role !== 'owner' ? {error: 'owner only'} : savePersonalItems(JSON.parse(p.items || '[]'));
+  if (action === 'saveIdeas')            return user.role !== 'owner' ? {error: 'owner only'} : saveIdeas(JSON.parse(p.ideas || '[]'));
   if (action === 'addPerson')            return addPerson({ name: p.name, role: p.role, email: p.email, phone: p.phone, note: p.note, type: p.type });
   if (action === 'updateLastContact')    return updateLastContact(p.id, p.note, p.nextAction);
   if (action === 'updatePersonType')     return updatePersonType(p.id, p.type, p.role);
@@ -648,7 +648,7 @@ function getAppData_(user) {
     ? readTab_(ss, 'TASKS_ARCHIVE').sort(function(a, b){ return String(b.DeletedAt || '').localeCompare(String(a.DeletedAt || '')); }).slice(0, 30)
     : [];
   var personal = [], ideas = [];
-  if (user.role !== 'work') {
+  if (user.role === 'owner') {
     personal = readTab_(ss, 'MAC_PERSONAL').map(function(r) {
       // Slot/Days/Active/LastDone drive the wake-relative day plan. They live
       // only in the sheet - the app reads them and only writes LastDone.
