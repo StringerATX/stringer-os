@@ -641,6 +641,16 @@ which is safe to re-run.
 - Frontend: Photos section on task detail and project detail (Take photo / From phone),
   shrink to 1600px JPEG 0.8, 320px thumb in PHOTOS.Thumb (<=45k chars), video <=30MB.
 
+**LOCKDOWN 12-27 (backend Version 50, 2026-12-27 5:40 PM).** Version 49 is the rollback.
+- The old June 16 deployment (Version 2, "Untitled") is ARCHIVED after checking nothing
+  used it. The only active deployment is the one in `API` in index.html.
+- Christian and Mitchell each have a new link in the live `TOKENS` map, marked
+  `// new link 12-27`. Their old links still work until both are moved over; then
+  delete the two old crew lines and cut a New version. Values live only in live `Code.gs`.
+- Job billing and Mac's health details were taken out of this file and out of the
+  repo history. Do not write dollar amounts, invoice numbers, tax, medication or
+  health details into this public repo.
+
 **ANDROID HOME SCREEN WIDGET "Stringer Today" (2026-12-17).** A Claude Android widget
 artifact (claude.ai/artifact/7pSAc96JLyX74ZqeXdDHTu), not part of this repo. Reads the
 sheet through Mac's Google Sheets connector (TASKS!A1:G, TASKS!N1:N, AREAS!A1:G), no
