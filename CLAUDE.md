@@ -650,6 +650,9 @@ which is safe to re-run.
 - Job billing and Mac's health details were taken out of this file and out of the
   repo history. Do not write dollar amounts, invoice numbers, tax, medication or
   health details into this public repo.
+- **History was rewritten 12-27** to scrub those details from old versions. Any
+  clone made before 7 PM 12-27 is stale: re-clone before working, and never push from
+  an old clone, or the scrubbed commits come back.
 
 **ANDROID HOME SCREEN WIDGET "Stringer Today" (2026-12-17).** A Claude Android widget
 artifact (claude.ai/artifact/7pSAc96JLyX74ZqeXdDHTu), not part of this repo. Reads the
