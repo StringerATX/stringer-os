@@ -641,6 +641,18 @@ which is safe to re-run.
 - Frontend: Photos section on task detail and project detail (Take photo / From phone),
   shrink to 1600px JPEG 0.8, 320px thumb in PHOTOS.Thumb (<=45k chars), video <=30MB.
 
+**LIST CHECK + JOB_MONEY - 2027-01-01 (frontend only, backend unchanged).** Rollback tag
+`before-list-check-2027-01-01`.
+- The NEXT screen shows when the list was last checked. It reads the AREAS row named
+  `List check` (Kind `system`), whose Next step is an ISO time with offset. The hourly
+  scheduled task "Keep the list true" writes it. Over 100 minutes old reads as late.
+  That row is filtered out of the areas strip and is not a real area.
+- Left open, NEXT refetches every 3 minutes, never while he is typing or talking.
+- New sheet tab `JOB_MONEY`, one line per job. **The backend does not read it, on purpose.**
+  If it ever goes into the app it must be owner only in `getAppData_`, not hidden in the UI.
+- Tasks a chat thinks of get AssignedTo `Hazel`. She hands them to Mac only if they need
+  him. Things Mac says himself go straight on his list.
+
 **NEXT SCREEN - LIVE, ONE-WEEK TEST (backend Version 51 + frontend, 2027-01-01).** Version 50
 and git tag `before-hazel-2027-01-01` are the rollback. Mac was promised "put it back" works:
 reset `index.html` to the tag, and point the deployment at Version 50. The old screen also

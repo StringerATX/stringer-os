@@ -320,6 +320,7 @@ button{font-family:inherit;cursor:pointer;}input,select,textarea{font-family:inh
 .nxpeek{display:block;width:100%;text-align:left;background:#1a1a18;border:1px solid #3d3831;border-radius:10px;padding:12px 14px;margin-top:10px;color:#c3bcab;font-size:15px;line-height:1.4;cursor:pointer;font-family:inherit;}
 .nxpeek b{display:block;font-weight:500;font-size:13px;color:#a79f90;margin-bottom:2px;}
 .nxpeek span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.nxchk{font-size:15px;color:#b8b2a4;margin:0 0 12px;}.nxchk.late{color:#ff9a7a;font-weight:600;}
 .nxnote{font-size:15px;color:#c3bcab;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;}
 .nxnote.err{color:#f08a76;}
 .nxall{display:block;margin:18px auto 0;background:none;border:none;color:#c3bcab;font-size:16px;text-decoration:underline;padding:10px 16px;cursor:pointer;}
@@ -642,6 +643,15 @@ function nxLater(set){
   if(set)S.nx.later=set;return S.nx.later;
 }
 // Starred for today first, then HIGH. ON HOLD is waiting on someone else, so it never comes up.
+// The hourly "Keep the list true" task stamps the AREAS row named List check. Show when it last
+// ran, so Mac knows how old the list is, and say so plainly when it is late.
+function nxChecked(){
+  var a=(S.areas||[]).find(function(x){return x.Area==='List check';}),t=a?Date.parse(String(a.NextStep).trim()):NaN;
+  if(isNaN(t))return '';
+  var d=new Date(t),late=Date.now()-t>100*60000;
+  var w=(d.toDateString()===new Date().toDateString()?'':d.toLocaleDateString([],{weekday:'short'})+' ')+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  return'<div class="nxchk'+(late?' late':'')+'">'+(late?'Not checked since '+esc(w)+'. Ask Hazel for a sweep.':'Email, calendar and answers checked at '+esc(w)+'.')+'</div>';
+}
 function nxTasks(){
   var later=nxLater();
   return S.tasks.filter(function(t){return !isClosed(t)&&t.Status!=='ON HOLD'&&(t.AssignedTo==='Mac'||!t.AssignedTo)&&(isToday(t)||t.Priority==='HIGH');})
@@ -673,6 +683,7 @@ function rNext(){
   var say=!c?'That\'s everything.':c.k==='t'?'Here\'s what\'s next.':'I need an answer on this one.';
   h+='<div class="nxtop">'+(S.hazelLink?'<button class="nxface" onclick="nxOpen(S.hazelLink)" aria-label="Talk to Hazel">'+NX_FACE+'</button>':'<div class="nxface">'+NX_FACE+'</div>')+
     '<div><div class="nxsay">'+say+'</div>'+(S.hazelLink?'<button class="nxtalk" onclick="nxOpen(S.hazelLink)">Talk to Hazel</button>':'')+'</div></div>';
+  h+=nxChecked();
   if(n.msg)h+='<div class="nxnote'+(n.msg.err?' err':'')+'" aria-live="polite"><span>'+esc(n.msg.t)+'</span>'+(n.msg.undo?'<button class="nxtalk" onclick="nxUndo()">Undo</button>':'')+'</div>';
   if(!c)h+=nxTasks().length?'<button class="nxb main" style="width:100%" onclick="S.nx.task=true;S.nx.msg=null;render()">What\'s next</button>':'';
   else if(c.k==='t')h+=nxTaskCard(c.o);
@@ -752,6 +763,13 @@ function nxMic(id){
   S.nx.rec=r;S.nx.msg=null;render();
   try{r.start();}catch(e){S.nx.rec=null;render();}
 }
+// Left open, the screen pulls the sheet every 3 minutes, unless he is typing, talking or mid-card.
+setInterval(function(){
+  if(document.hidden||!S.user||S.user.role!=='owner'||S.tab!=='next'||S.taskPage||S.nx.rec||S.nx.jump||S.nx.all||Date.now()-S.nx.at<170000)return;
+  if(S.nx.msg&&!S.nx.msg.seen){S.nx.msg.seen=true;return;}
+  var b=document.getElementById('nx-in');if(b&&(b.value.trim()||document.activeElement===b))return;
+  S.nx.msg=null;hzRefresh();
+},60000);
 // The installed app sits in memory for days. Coming back to it pulls fresh questions.
 document.addEventListener('visibilitychange',function(){
   if(document.hidden||!S.user||S.user.role!=='owner'||S.tab!=='next'||S.taskPage||S.nx.rec||Date.now()-S.nx.at<120000)return;
@@ -967,7 +985,7 @@ function areaDays(d){
 }
 function areaStrip(){
   if(S.user.role!=='owner')return '';
-  var list=(S.areas||[]).filter(function(a){return String(a.Kind).toLowerCase()!=='done';});
+  var list=(S.areas||[]).filter(function(a){return String(a.Kind).toLowerCase()!=='done'&&a.Area!=='List check';});
   if(!list.length)return '';
   var h=sl('Areas',list.length)+'<div class="areas">';
   list.forEach(function(a,i){
@@ -987,14 +1005,14 @@ function areaStrip(){
   });
   return h+'</div>';
 }
-function areaList(){return(S.areas||[]).filter(function(a){return String(a.Kind).toLowerCase()!=='done';});}
+function areaList(){return(S.areas||[]).filter(function(a){return String(a.Kind).toLowerCase()!=='done'&&a.Area!=='List check';});}
 function areaOpen(i){
   var a=areaList()[i];if(!a)return;
   S.areaEdit=a.Area;S.areaErr=null;S.areaDraft=null;render();
   setTimeout(function(){var t=document.getElementById('area-next');if(t)t.focus();},0);
 }
 function areaSave(i){
-  var list=(S.areas||[]).filter(function(a){return String(a.Kind).toLowerCase()!=='done';});
+  var list=(S.areas||[]).filter(function(a){return String(a.Kind).toLowerCase()!=='done'&&a.Area!=='List check';});
   var a=list[i];if(!a)return;
   var box=document.getElementById('area-next'),val=box?box.value.trim():'';
   var old={n:a.NextStep,m:a.LastMoved};
