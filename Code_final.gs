@@ -66,6 +66,8 @@ function handleAction_(action, p, user) {
   if (action === 'updateShoppingItem')   return updateShoppingItem(p.id, { material: p.material, project: p.project, trade: p.trade, qty: p.qty, unitCost: p.unitCost, vendor: p.vendor, notes: p.notes });
   if (action === 'deleteProject')        return deleteProject(p.id, p.reason || '', user);
   if (action === 'updateArea')           return updateArea_(p.area, p.nextStep, user);
+  if (action === 'answerWaiting')        return answerWaiting_(p.id, p.answer, p.question, user);
+  if (action === 'skipWaiting')          return skipWaiting_(p.id, p.question, user);
   if (action === 'updateProject')        return updateProject(p.id, { name: p.name, status: p.status, client: p.client, location: p.location, color: p.color, budget: p.budget, actual: p.actual, permitNum: p.permitNum, jurisdiction: p.jurisdiction, inspectionsReq: p.inspectionsReq, percentComplete: p.percentComplete }, user);
   if (action === 'updateTaskNotes')      return updateTaskNotes(p.id, p.notes);
   if (action === 'updateTaskDescription') return updateTaskDescription(p.id, p.description);
@@ -141,6 +143,75 @@ function updateArea_(area, nextStep, user) {
   return {error: 'not found'};
 }
 
+// ─── WAITING (2027-01-01) ────────────────────────────────────
+// The open questions Mac's Claude chats leave for him, shown on the NEXT screen.
+// Owner only. Columns are found by header. Chats write ID, Chat, Chat link, Question,
+// Asked at, Status. The app writes Answer + Answered at (the same two the phone
+// widget writes, so the scheduled "act on widget answers" run picks them up) and
+// "Not now". Hazel writes Picks, Picks for and Rank. Picks only count while
+// "Picks for" still equals the question, so a chat that changes its question can
+// never show the old question's buttons. Same idea for Not now.
+function waitCols_(head) {
+  var c = {};
+  head.forEach(function(h, i) { c[String(h).trim().toLowerCase()] = i; });
+  return {id: c['id'], chat: c['chat'], link: c['chat link'], q: c['question'], asked: c['asked at'], status: c['status'],
+          answer: c['answer'], answeredAt: c['answered at'], notNow: c['not now'], picks: c['picks'], picksFor: c['picks for'], rank: c['rank']};
+}
+function waitStamp_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm'); }
+function readWaiting_(ss) {
+  var sh = ss.getSheetByName('WAITING');
+  if (!sh) return {items: [], hazel: ''};
+  var v = sh.getDataRange().getDisplayValues();
+  var c = waitCols_(v[0]), out = [], hazel = '';
+  if (c.id === undefined || c.q === undefined || c.status === undefined) return {items: [], hazel: ''};
+  var g = function(row, i) { return i === undefined ? '' : String(row[i] || '').trim(); };
+  for (var r = 1; r < v.length; r++) {
+    var id = g(v[r], c.id), q = g(v[r], c.q), link = g(v[r], c.link), chat = g(v[r], c.chat);
+    if (!/^https:\/\/claude\.ai\//.test(link)) link = '';
+    if (link && chat.toLowerCase() === 'hazel') hazel = link;
+    if (!id || !q || g(v[r], c.status).toLowerCase() !== 'open') continue;
+    var nn = g(v[r], c.notNow), cut = nn.indexOf(' | ');
+    out.push({ID: id, Chat: chat, Link: link, Question: q, AskedAt: g(v[r], c.asked), Answer: g(v[r], c.answer),
+              NotNow: cut > 0 && nn.slice(cut + 3) === q ? nn.slice(0, cut) : '',
+              Picks: g(v[r], c.picksFor) === q ? g(v[r], c.picks).split('|').map(function(x) { return x.trim(); }).filter(String).slice(0, 4) : [],
+              Rank: Number(g(v[r], c.rank)) || 0});
+  }
+  return {items: out, hazel: hazel};
+}
+// Finds the open row by ID and checks it still asks what Mac was looking at.
+function waitRow_(id, question, user) {
+  if (!user || user.role !== 'owner') return {error: 'owner only'};
+  if (!id) return {error: 'id required'};
+  var sh = SpreadsheetApp.openById(CONFIG.SHEET_ID).getSheetByName('WAITING');
+  if (!sh) return {error: 'no WAITING tab'};
+  var v = sh.getDataRange().getDisplayValues(), c = waitCols_(v[0]);
+  for (var r = 1; r < v.length; r++) {
+    if (String(v[r][c.id]).trim() !== String(id)) continue;
+    if (String(v[r][c.status]).trim().toLowerCase() !== 'open') return {error: 'that one is already handled'};
+    if (String(v[r][c.q]).trim() !== String(question || '').trim()) return {error: 'that chat just changed its question'};
+    return {sh: sh, row: r + 1, c: c};
+  }
+  return {error: 'not found'};
+}
+// An empty answer takes the last one back (Undo).
+function answerWaiting_(id, answer, question, user) {
+  var w = waitRow_(id, question, user);
+  if (w.error) return w;
+  if (w.c.answer === undefined || w.c.answeredAt === undefined) return {error: 'WAITING header missing Answer or Answered at'};
+  var a = String(answer || '').trim().slice(0, 1000);
+  w.sh.getRange(w.row, w.c.answer + 1).setNumberFormat('@').setValue(a);
+  w.sh.getRange(w.row, w.c.answeredAt + 1).setNumberFormat('@').setValue(a ? waitStamp_() : '');
+  return {success: true};
+}
+function skipWaiting_(id, question, user) {
+  var w = waitRow_(id, question, user);
+  if (w.error) return w;
+  if (w.c.notNow === undefined) return {error: 'WAITING header missing Not now'};
+  var at = waitStamp_();
+  w.sh.getRange(w.row, w.c.notNow + 1).setNumberFormat('@').setValue(at + ' | ' + String(question).trim());
+  return {success: true, notNow: at};
+}
+
 // ─── CHANGE LOG (2026-12-04) ─────────────────────────────────
 // Every write anyone makes in the app, with who made it. The Hazel chat's full
 // sweep reads this so the crew's taps (DONE, new tasks, materials, schedule edits)
@@ -148,7 +219,7 @@ function updateArea_(area, nextStep, user) {
 // failure to log can never fail the write itself (callers wrap this in try).
 var LOG_SKIP = {getPhotos: 1, getPhoto: 1};
 var LOG_KEYS = ['id', 'project', 'projectId', 'taskId', 'status', 'priority', 'assignedTo', 'description',
-                'material', 'qty', 'vendor', 'date', 'person', 'on', 'notes', 'reason', 'raw', 'name', 'mime', 'area', 'nextStep'];
+                'material', 'qty', 'vendor', 'date', 'person', 'on', 'notes', 'reason', 'raw', 'name', 'mime', 'area', 'nextStep', 'answer'];
 function logChange_(user, action, p, result) {
   if (!action || LOG_SKIP[action]) return;
   p = p || {};
@@ -701,7 +772,10 @@ function getAppData_(user) {
   // personal areas), and wrapped so a bad AREAS tab can never stop the app loading.
   var areas = [];
   if (user.role === 'owner') { try { areas = readAreas_(ss); } catch (e) { areas = []; } }
-  return { user: user, projects: projects, tasks: tasks, shopping: shopping, schedule: schedule, personal: personal, ideas: ideas, people: people, voiceInbox: voiceInbox, tasksArchive: tasksArchive, trades: TRADES, calendar: calendar, areas: areas };
+  // Open questions from Mac's chats, owner only, same wrapping.
+  var waiting = {items: [], hazel: ''};
+  if (user.role === 'owner') { try { waiting = readWaiting_(ss); } catch (e) {} }
+  return { user: user, projects: projects, tasks: tasks, shopping: shopping, schedule: schedule, personal: personal, ideas: ideas, people: people, voiceInbox: voiceInbox, tasksArchive: tasksArchive, trades: TRADES, calendar: calendar, areas: areas, waiting: waiting.items, hazelLink: waiting.hazel };
 }
 
 // Normalize schedule row: Sheets may auto-convert dates/times to Date objects

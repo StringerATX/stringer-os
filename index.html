@@ -299,6 +299,31 @@ button{font-family:inherit;cursor:pointer;}input,select,textarea{font-family:inh
 .anext.empty{font-style:italic;color:#9a9384;}
 .aedit{cursor:default;}
 .ainput{width:100%;box-sizing:border-box;margin-top:8px;background:#1e1c19;border:1px solid #3d3831;color:#f2eee4;border-radius:6px;padding:10px;font-size:16px;font-family:inherit;resize:vertical;}
+.nx{padding-bottom:24px;}
+.nxtop{display:flex;align-items:center;gap:14px;margin-bottom:16px;}
+.nxface{flex:0 0 84px;background:none;border:none;padding:0;cursor:pointer;}
+.nxface svg{display:block;width:84px;height:92px;}
+.nxsay{font-size:20px;line-height:1.35;color:#f2eee4;}
+.nxtalk{background:none;border:none;color:#c3bcab;font-size:15px;padding:8px 0;text-decoration:underline;cursor:pointer;}
+.nxcard{background:#211f1b;border:1px solid #4a443c;border-radius:12px;padding:18px 16px 16px;}
+.nxfrom{font-size:14px;color:#c3bcab;margin-bottom:6px;}
+.nxq{font-size:21px;line-height:1.38;color:#f2eee4;overflow-wrap:anywhere;}
+.nxsub{font-size:16px;line-height:1.45;color:#c3bcab;margin-top:8px;overflow-wrap:anywhere;}
+.nxpicks{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;}
+.nxb{flex:1 1 40%;min-height:50px;padding:10px 12px;border-radius:8px;border:1px solid #6a6255;background:#2b2823;color:#f2eee4;font-size:17px;cursor:pointer;}
+.nxb.main{background:#ff3600;border-color:#ff3600;color:#15150f;font-weight:600;}
+.nxline{display:flex;gap:8px;align-items:flex-end;margin-top:10px;}
+.nxin{flex:1;min-width:0;min-height:50px;background:#161513;border:1px solid #6a6255;border-radius:8px;color:#f2eee4;font-size:17px;font-family:inherit;padding:13px 12px;resize:none;}
+.nxmic{flex:0 0 50px;height:50px;border-radius:8px;border:1px solid #6a6255;background:#2b2823;color:#f2eee4;font-size:20px;cursor:pointer;}
+.nxmic.live{background:#e0553f;}
+.nxlow{display:flex;justify-content:space-between;gap:12px;margin-top:10px;}
+.nxpeek{display:block;width:100%;text-align:left;background:#1a1a18;border:1px solid #3d3831;border-radius:10px;padding:12px 14px;margin-top:10px;color:#c3bcab;font-size:15px;line-height:1.4;cursor:pointer;font-family:inherit;}
+.nxpeek b{display:block;font-weight:500;font-size:13px;color:#a79f90;margin-bottom:2px;}
+.nxpeek span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.nxnote{font-size:15px;color:#c3bcab;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;}
+.nxnote.err{color:#f08a76;}
+.nxall{display:block;margin:18px auto 0;background:none;border:none;color:#c3bcab;font-size:16px;text-decoration:underline;padding:10px 16px;cursor:pointer;}
+@media (min-width:720px){.pad.nx{display:block;max-width:640px;margin:0 auto;}}
 </style>
 </head>
 <body>
@@ -310,6 +335,7 @@ button{font-family:inherit;cursor:pointer;}input,select,textarea{font-family:inh
   </div>
   <div class="content" id="content"></div>
   <div class="bnav" id="bnav" style="display:none">
+    <button class="nbtn" id="nav-next" onclick="switchTab('next')"><span class="nicon">◎</span><span class="nlabel">NEXT</span></button>
     <button class="nbtn" id="nav-inbox" onclick="switchTab('inbox')"><span class="nicon">◍</span><span class="nlabel" id="inbox-label">HAZEL</span></button>
     <button class="nbtn active" id="nav-mac" onclick="switchTab('mac')"><span class="nicon">◉</span><span class="nlabel">MAC</span></button>
     <!-- RHYTHM hidden 2026-11-05 at Mac's request. Its anchors already feed the MAC tab. rRhythm and all rhythm data/logic stay live underneath. Remove style to bring the tab back. -->
@@ -367,6 +393,7 @@ function apiUrl(extra) {
 }
 
 var S = {
+  waiting:[], hazelLink:'', nx:{done:{},later:[],jump:'',task:true,all:false,draft:{},msg:null,rec:null,at:0},
   ph:{}, phMsg:null, areas:[], areaEdit:null, areaErr:null, hz:[], hzBusy:false, hzProj:null, hzRec:null, calendar:[],
   user:null,projects:[],tasks:[],shopping:[],personal:[],ideas:[],people:[],voiceInbox:[],trades:[],schedule:[],tasksArchive:[],
   tab:'mac',sv:'today',sf:{vendor:'',project:''},
@@ -531,8 +558,8 @@ if (!TOKEN) {
       S.user=d.user; S.projects=d.projects||[]; S.tasks=(d.tasks||[]).map(fixTask);
       S.shopping=d.shopping||[]; S.personal=d.personal||[]; S.ideas=d.ideas||[];
       S.people=d.people||[]; S.voiceInbox=d.voiceInbox||[]; S.trades=d.trades||[];
-      S.schedule=d.schedule||[]; S.tasksArchive=d.tasksArchive||[]; S.calendar=d.calendar||[]; S.areas=d.areas||[];
-      S.tab=d.user.role==='owner'?'mac':'stringer';
+      S.schedule=d.schedule||[]; S.tasksArchive=d.tasksArchive||[]; S.calendar=d.calendar||[]; S.areas=d.areas||[]; S.waiting=d.waiting||[]; S.hazelLink=d.hazelLink||''; S.nx.at=Date.now();
+      S.tab=d.user.role==='owner'?'next':'stringer';
       document.getElementById('loading').style.display='none';
       document.getElementById('app').style.display='block';
       document.getElementById('hname').textContent=d.user.name+(d.user.role==='owner'?' // Austin TX':' // Crew');
@@ -542,9 +569,10 @@ if (!TOKEN) {
       // Deep links from the Home screen widget: ?go=day starts the day on the MAC tab
       // (once a day only), ?p=<project id> opens that project, ?task=<id> that task.
       var q=new URLSearchParams(location.search);
-      if(q.get('go')==='day'&&d.user.role==='owner'){S.tab='mac';if(!wakeGet()){wakeSet();}}
+      if(q.get('go')==='day'&&d.user.role==='owner'){if(!nxStandalone())S.tab='mac';if(!wakeGet()){wakeSet();}}
       else if(q.get('p')&&S.projects.some(function(x){return String(x.ID)===q.get('p');})){S.tab='stringer';S.sv='projects';openProject(q.get('p'));}
       else if(q.get('task')&&S.tasks.some(function(x){return String(x.ID)===q.get('task');})){S.tab='stringer';openTask(q.get('task'));}
+      if(d.user.role==='owner')['next','mac','stringer'].forEach(function(x){var b=document.getElementById('nav-'+x);if(b)b.className='nbtn'+(x===S.tab?' active':'');});
       if(q.get('go')||q.get('p')||q.get('task')){try{history.replaceState(null,'',location.pathname+(q.get('t')?'?t='+encodeURIComponent(q.get('t')):''));}catch(e){}}
       render();
     })
@@ -556,7 +584,7 @@ function apiCall(params) {
   return fetch(apiUrl(new URLSearchParams(params).toString())).then(function(r){return r.json();});
 }
 
-function switchTab(t){S.tab=t;S.projectPage=null;S.taskPage=null;S.ideaPage=null;S.ideaEdit=false;S.matPage=null;S.at=null;S.as=false;S.tradeFilter='all';S.triageId=null;S.triageDest=null;['inbox','mac','rhythm','stringer','creative','people'].forEach(function(x){var b=document.getElementById('nav-'+x);if(b)b.className='nbtn'+(x===t?' active':'');});render();}
+function switchTab(t){S.tab=t;S.projectPage=null;S.taskPage=null;S.ideaPage=null;S.ideaEdit=false;S.matPage=null;S.at=null;S.as=false;S.tradeFilter='all';S.triageId=null;S.triageDest=null;['next','inbox','mac','rhythm','stringer','creative','people'].forEach(function(x){var b=document.getElementById('nav-'+x);if(b)b.className='nbtn'+(x===t?' active':'');});render();}
 function svSwitch(v){S.sv=v;S.at=null;S.as=false;S.projectPage=null;S.taskPage=null;S.matPage=null;render();}
 
 function render(){
@@ -585,7 +613,8 @@ function render(){
   }
   var el=document.getElementById('content');
   try{
-    if(S.tab==='inbox')el.innerHTML=rHazel();
+    if(S.tab==='next')el.innerHTML=rNext();
+    else if(S.tab==='inbox')el.innerHTML=rHazel();
     else if(S.tab==='mac')el.innerHTML=rMac();
     else if(S.tab==='rhythm')el.innerHTML=rRhythm();
     else if(S.tab==='stringer')el.innerHTML=rStringer();
@@ -598,6 +627,137 @@ function render(){
   if(ib){var n=(S.voiceInbox||[]).length;ib.textContent='HAZEL'+(n?' ('+n+')':'');}
   setTimeout(function(){var a=document.querySelector('[autofocus]');if(a)a.focus();},50);
 }
+
+// ─── NEXT (2027-01-01) ────────────────────────────────────────
+// Mac's front screen, owner only. One card at a time with the next two showing
+// underneath: first the one task to do now, then every open question his Claude
+// chats are waiting on (WAITING tab). Nothing is hidden and nothing is counted on
+// screen, both on purpose. "Show me everything" lists it all. Not now sends a
+// question to the back of the line for good, and a task to the back for today.
+var NX_FACE='<svg viewBox="0 0 92 100" aria-hidden="true"><circle cx="46" cy="15" r="13" fill="#A9A7A3"/><path d="M22 22L72 8" stroke="#E3A92B" stroke-width="5" stroke-linecap="round"/><path d="M14 54C10 24 30 20 46 20S82 24 78 54L74 66H18Z" fill="#B9B7B2"/><path d="M20 92C22 82 34 80 46 80S70 82 72 92V100H20Z" fill="#FF3600"/><path d="M38 72H54V84Q46 91 38 84Z" fill="#E5B596"/><path d="M22 48C22 32 34 34 46 34S70 32 70 48C70 68 58 78 46 78S22 68 22 48Z" fill="#F0C6A8"/><path d="M21 46C30 30 54 42 71 44C66 28 54 28 46 28S26 30 21 46Z" fill="#B9B7B2"/><path d="M23 47L43 51C43 59 39 62 34 62S26 57 23 47ZM69 47L49 51C49 59 53 62 58 62S66 57 69 47Z" fill="#fff" stroke="#24211D" stroke-width="2.5" stroke-linejoin="round"/><path d="M43 52H49" stroke="#24211D" stroke-width="2.5"/><circle cx="35" cy="55" r="3" fill="#7A6A2C"/><circle cx="57" cy="55" r="3" fill="#7A6A2C"/><path d="M39 69Q46 74 53 69" fill="none" stroke="#A33B2B" stroke-width="2.5" stroke-linecap="round"/></svg>';
+function nxStandalone(){try{return matchMedia('(display-mode: standalone)').matches;}catch(e){return false;}}
+function nxLater(set){
+  var k='sos_nx_'+todayStr();
+  try{if(set)localStorage.setItem(k,JSON.stringify(set));var v=JSON.parse(localStorage.getItem(k)||'null');if(v)return v;}catch(e){}
+  if(set)S.nx.later=set;return S.nx.later;
+}
+// Starred for today first, then HIGH. ON HOLD is waiting on someone else, so it never comes up.
+function nxTasks(){
+  var later=nxLater();
+  return S.tasks.filter(function(t){return !isClosed(t)&&t.Status!=='ON HOLD'&&(t.AssignedTo==='Mac'||!t.AssignedTo)&&(isToday(t)||t.Priority==='HIGH');})
+    .sort(function(a,b){
+      var x=later.indexOf(String(a.ID)),y=later.indexOf(String(b.ID));
+      return (x-y)||(isToday(b)-isToday(a))||(PO[a.Priority]-PO[b.Priority]);
+    });
+}
+function nxQs(){
+  return S.waiting.filter(function(w){return !w.Answer;}).sort(function(a,b){
+    return String(a.NotNow).localeCompare(String(b.NotNow))||((a.Rank||999)-(b.Rank||999))||String(a.ID).localeCompare(String(b.ID));
+  });
+}
+function nxQueue(){
+  var q=[],t=S.nx.task?nxTasks()[0]:null;
+  if(t)q.push({k:'t',id:String(t.ID),o:t});
+  nxQs().forEach(function(w){if(!S.nx.done[w.ID])q.push({k:'q',id:w.ID,o:w});});
+  if(S.nx.jump){var i=q.findIndex(function(x){return x.id===S.nx.jump;});if(i>0)q.unshift(q.splice(i,1)[0]);}
+  return q;
+}
+function nxPicks(w){
+  if(w.Picks&&w.Picks.length)return w.Picks;
+  return /\byes or no\b/i.test(w.Question)&&(w.Question.match(/\?/g)||[]).length<2?['Yes','No']:[];
+}
+function nxArg(s){return esc(JSON.stringify(String(s)));}
+function nxFind(id){return S.waiting.find(function(w){return w.ID===id;});}
+function rNext(){
+  var q=nxQueue(),c=q[0],n=S.nx,h='<div class="pad nx">';
+  var say=!c?'That\'s everything.':c.k==='t'?'Here\'s what\'s next.':'I need an answer on this one.';
+  h+='<div class="nxtop">'+(S.hazelLink?'<button class="nxface" onclick="nxOpen(S.hazelLink)" aria-label="Talk to Hazel">'+NX_FACE+'</button>':'<div class="nxface">'+NX_FACE+'</div>')+
+    '<div><div class="nxsay">'+say+'</div>'+(S.hazelLink?'<button class="nxtalk" onclick="nxOpen(S.hazelLink)">Talk to Hazel</button>':'')+'</div></div>';
+  if(n.msg)h+='<div class="nxnote'+(n.msg.err?' err':'')+'" aria-live="polite"><span>'+esc(n.msg.t)+'</span>'+(n.msg.undo?'<button class="nxtalk" onclick="nxUndo()">Undo</button>':'')+'</div>';
+  if(!c)h+=nxTasks().length?'<button class="nxb main" style="width:100%" onclick="S.nx.task=true;S.nx.msg=null;render()">What\'s next</button>':'';
+  else if(c.k==='t')h+=nxTaskCard(c.o);
+  else h+=nxQCard(c.o);
+  q.slice(1,3).forEach(function(x){
+    h+='<button class="nxpeek" onclick="nxJump('+nxArg(x.id)+')"><b>'+esc(x.k==='t'?'To do':x.o.Chat)+'</b><span>'+esc(x.k==='t'?dHead(x.o.Description):x.o.Question)+'</span></button>';
+  });
+  h+='<button class="nxall" onclick="S.nx.all=!S.nx.all;render()">'+(n.all?'Just show me what\'s next':'Show me everything')+'</button>';
+  if(n.all){
+    h+='<div class="td-slabel">Questions</div>';
+    nxQs().forEach(function(w){h+=nxRow(w.ID,w.Chat,w.Question);});
+    S.waiting.filter(function(w){return w.Answer;}).forEach(function(w){h+='<div class="nxpeek"><b>'+esc(w.Chat)+', you answered</b><span>'+esc(w.Answer)+'</span></div>';});
+    h+='<div class="td-slabel">To do</div>';
+    nxTasks().forEach(function(t){h+='<button class="nxpeek" onclick="openTask('+nxArg(t.ID)+')"><span>'+esc(dHead(t.Description))+'</span></button>';});
+    h+='<button class="nxall" onclick="switchTab(\'stringer\')">Every task, by project</button>';
+  }
+  return h+'</div>';
+}
+function nxRow(id,top,text){return'<button class="nxpeek" onclick="nxJump('+nxArg(id)+')"><b>'+esc(top)+'</b><span>'+esc(text)+'</span></button>';}
+function nxTaskCard(t){
+  var p=S.projects.find(function(x){return String(x.ID)===String(t.Project);}),a=String(t.ActionItem||'').trim();
+  return'<div class="nxcard"><div class="nxfrom">'+esc(p?p.Name:'To do')+'</div><div class="nxq">'+esc(dHead(t.Description))+'</div>'+
+    (a&&a!==dHead(t.Description)?'<div class="nxsub">'+esc(dHead(a))+'</div>':'')+
+    '<div class="nxpicks"><button class="nxb main" onclick="nxTaskDone('+nxArg(t.ID)+')">Done</button><button class="nxb" onclick="nxTaskLater('+nxArg(t.ID)+')">Not now</button></div>'+
+    '<div class="nxlow"><button class="nxtalk" onclick="openTask('+nxArg(t.ID)+')">Open it</button></div></div>';
+}
+function nxQCard(w){
+  var id=nxArg(w.ID),link=w.Link||S.hazelLink,picks=nxPicks(w);
+  var h='<div class="nxcard"><div class="nxfrom">'+esc(w.Chat)+'</div><div class="nxq">'+esc(w.Question)+'</div>';
+  if(picks.length)h+='<div class="nxpicks">'+picks.map(function(x){return'<button class="nxb" onclick="nxAnswer('+id+','+nxArg(x)+')">'+esc(x)+'</button>';}).join('')+'</div>';
+  h+='<div class="nxline"><textarea class="nxin" id="nx-in" rows="1" aria-label="Your answer" placeholder="'+(S.nx.rec?'Listening…':'Say it or type it')+'" oninput="nxType('+id+',this)">'+esc(S.nx.draft[w.ID]||'')+'</textarea>'+
+    '<button class="nxmic'+(S.nx.rec?' live':'')+'" onclick="nxMic('+id+')" aria-label="'+(S.nx.rec?'Stop':'Say your answer')+'">'+(S.nx.rec?'■':'🎤')+'</button></div>';
+  h+='<div class="nxpicks" id="nx-send" style="margin-top:10px'+(S.nx.draft[w.ID]?'':';display:none')+'"><button class="nxb main" onclick="nxAnswer('+id+')">Send answer</button></div>';
+  return h+'<div class="nxlow">'+(link?'<button class="nxtalk" onclick="nxOpen('+nxArg(link)+')">Talk it out</button>':'<span></span>')+'<button class="nxtalk" onclick="nxSkip('+id+')">Not now</button></div></div>';
+}
+function nxType(id,el){S.nx.draft[id]=el.value;var b=document.getElementById('nx-send');if(b)b.style.display=el.value.trim()?'':'none';}
+function nxJump(id){delete S.nx.done[id];S.nx.jump=id;S.nx.msg=null;S.nx.all=false;render();window.scrollTo(0,0);}
+function nxOpen(u){if(/^https:\/\/claude\.ai\//.test(u))window.open(u,'_blank','noopener');}
+function nxNext(msg){S.nx.jump='';S.nx.msg=msg||null;if(S.nx.rec){var r=S.nx.rec;S.nx.rec=null;try{r.abort();}catch(e){}}render();window.scrollTo(0,0);}
+function nxWrite(p){return apiCall(p).then(function(d){if(!d||d.error)throw new Error((d&&d.error)||'no reply');return d;});}
+function nxAnswer(id,text){
+  var w=nxFind(id);if(!w)return;
+  var a=String(text===undefined?(S.nx.draft[id]||''):text).trim();if(!a)return;
+  w.Answer=a;nxNext({t:'Got it: '+(a.length>60?a.slice(0,60)+'…':a),undo:id,was:a});
+  w._p=nxWrite({action:'answerWaiting',id:id,answer:a,question:w.Question}).then(function(){delete S.nx.draft[id];}).catch(function(e){
+    w.Answer='';S.nx.draft[id]=a;S.nx.jump=id;S.nx.msg={t:'That didn\'t save: '+e.message+'. Your answer is still here.',err:true};render();
+  });
+}
+function nxUndo(){
+  var m=S.nx.msg,w=m&&nxFind(m.undo);if(!w)return;
+  var id=w.ID;w.Answer='';S.nx.draft[id]=m.was;S.nx.jump=id;S.nx.msg=null;render();
+  Promise.resolve(w._p).then(function(){return nxWrite({action:'answerWaiting',id:id,answer:'',question:w.Question});}).then(function(){if(S.nx.draft[id]===undefined){S.nx.draft[id]=m.was;render();}})
+    .catch(function(e){w.Answer=m.was;S.nx.jump='';S.nx.msg={t:'Couldn\'t take it back: '+e.message+'. Tell that chat.',err:true};render();});
+}
+function nxSkip(id){
+  var w=nxFind(id);if(!w)return;var was=w.NotNow,d=new Date();
+  w.NotNow=todayStr()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+':'+('0'+d.getSeconds()).slice(-2);
+  S.nx.done[id]=1;nxNext();
+  nxWrite({action:'skipWaiting',id:id,question:w.Question}).catch(function(e){w.NotNow=was;delete S.nx.done[id];S.nx.msg={t:'That didn\'t save: '+e.message,err:true};render();});
+}
+function nxTaskDone(id){
+  var t=S.tasks.find(function(x){return String(x.ID)===String(id);});if(!t)return;
+  var was=t.Status;t.Status='DONE';S.nx.task=false;nxNext({t:'Nice. That one\'s done.'});
+  nxWrite({action:'updateTaskStatus',id:id,status:'DONE'}).catch(function(e){t.Status=was;S.nx.task=true;S.nx.msg={t:'That didn\'t save: '+e.message,err:true};render();});
+}
+function nxTaskLater(id){var l=nxLater().filter(function(x){return x!==String(id);});l.push(String(id));nxLater(l);S.nx.task=false;nxNext();}
+// Voice fills the box and stops. Mac still taps Send, so a misheard word never goes out.
+function nxMic(id){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){S.nx.msg={t:'Tap the box and use the mic on your keyboard.',err:true};render();return;}
+  if(S.nx.rec){try{S.nx.rec.stop();}catch(e){}return;}
+  var r=new SR(),pre=S.nx.draft[id]?S.nx.draft[id].trim()+' ':'';
+  r.lang='en-US';r.interimResults=true;r.continuous=true;
+  r.onresult=function(e){if(S.nx.rec!==r)return;var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;S.nx.draft[id]=pre+t;var b=document.getElementById('nx-in');if(b){b.value=pre+t;nxType(id,b);}};
+  r.onerror=function(e){if(e.error!=='no-speech'&&e.error!=='aborted')S.nx.msg={t:'Mic problem: '+e.error+'. Check the mic permission.',err:true};};
+  r.onend=function(){if(S.nx.rec===r){S.nx.rec=null;render();}};
+  S.nx.rec=r;S.nx.msg=null;render();
+  try{r.start();}catch(e){S.nx.rec=null;render();}
+}
+// The installed app sits in memory for days. Coming back to it pulls fresh questions.
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden||!S.user||S.user.role!=='owner'||S.tab!=='next'||S.taskPage||S.nx.rec||Date.now()-S.nx.at<120000)return;
+  var b=document.getElementById('nx-in');if(b&&b.value.trim())return;
+  S.nx.done={};S.nx.task=true;S.nx.msg=null;hzRefresh();
+});
 
 // ─── RHYTHM (the day) ─────────────────────────────────────────
 // MAC_PERSONAL has repeatedly picked up duplicate rows from concurrent saves,
@@ -1089,7 +1249,7 @@ function hzRefresh(){
   fetch(apiUrl()).then(function(r){return r.json();}).then(function(d){
     if(d.error)return;
     S.projects=d.projects||S.projects;S.tasks=d.tasks?d.tasks.map(fixTask):S.tasks;S.shopping=d.shopping||S.shopping;
-    S.schedule=d.schedule||S.schedule;S.voiceInbox=d.voiceInbox||[];S.calendar=d.calendar||[];S.areas=d.areas||S.areas;
+    S.schedule=d.schedule||S.schedule;S.voiceInbox=d.voiceInbox||[];S.calendar=d.calendar||[];S.areas=d.areas||S.areas;S.waiting=d.waiting||S.waiting;S.hazelLink=d.hazelLink||S.hazelLink;S.nx.at=Date.now();
     render();
   }).catch(function(){});
 }
