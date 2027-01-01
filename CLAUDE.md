@@ -641,6 +641,25 @@ which is safe to re-run.
 - Frontend: Photos section on task detail and project detail (Take photo / From phone),
   shrink to 1600px JPEG 0.8, 320px thumb in PHOTOS.Thumb (<=45k chars), video <=30MB.
 
+**NEXT SCREEN - LIVE, ONE-WEEK TEST (backend Version 51 + frontend, 2027-01-01).** Version 50
+and git tag `before-hazel-2027-01-01` are the rollback. Mac was promised "put it back" works:
+reset `index.html` to the tag, and point the deployment at Version 50. The old screen also
+works with Version 51, so putting back `index.html` alone is enough.
+- Owner only. New first nav button NEXT, and the app opens there. Card one is the one task to
+  do now (starred today first, then HIGH, never ON HOLD), then every open question on the
+  WAITING tab, one at a time with the next two showing. MAC and HAZEL tabs are unchanged.
+- Mac's design calls, don't undo: her face opens it and does not talk, no counts on screen,
+  nothing ever hidden ("Show me everything" is always there), Not now goes to the back of the line.
+- New WAITING columns: `Not now`, `Picks` (answers split by |), `Picks for` (exact copy of the
+  question), `Rank` (1 first). Picks only show while `Picks for` equals the question, so a chat
+  that changes its question can't show old buttons. `Not now` works the same way.
+- `answerWaiting` / `skipWaiting` are owner-gated, find the row by ID, and refuse if the
+  question changed. Answers land in the same Answer column the phone widget uses, and the
+  scheduled "act on widget answers" run (every 2 hours, 7 AM to 11 PM) passes them on.
+- `waiting` and `hazelLink` are empty for crew. The Hazel note column is never sent to the app.
+- `?go=day` lands on NEXT inside the installed app and on MAC from the Home screen widget. Both
+  still start the day. `?go=hazel` works for a phone shortcut.
+
 **LOCKDOWN 12-27 (backend Version 50, 2026-12-27 5:40 PM).** Version 49 is the rollback.
 - The old June 16 deployment (Version 2, "Untitled") is ARCHIVED after checking nothing
   used it. The only active deployment is the one in `API` in index.html.
